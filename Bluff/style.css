@@ -266,7 +266,7 @@ html, body {
   top: 66px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: 42;
   padding: 8px 16px;
   border-radius: 99px;
   background: rgba(36, 21, 13, 0.94);
@@ -312,10 +312,11 @@ html, body {
   pointer-events: none;
 }
 
-/* Call Bluff Reaction Bar */
+/* Call Bluff Reaction Bar — top-center below HUD so human cards are never covered */
 .bluff-call-bar {
   position: fixed;
-  bottom: 16px;
+  top: 64px;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 35;
@@ -370,17 +371,18 @@ html, body {
 }
 .skip-call-btn:hover { color: #fff; border-color: var(--brass); }
 
-/* Human Turn Action Dock */
+/* Human Turn Action Dock — top-center below HUD so human cards are never covered */
 .turn-dock {
   position: fixed;
-  bottom: 14px;
+  top: 64px;
+  bottom: auto;
   left: 50%;
   transform: translateX(-50%);
   z-index: 28;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: 6px;
+  padding: 8px 14px;
   border-radius: 14px;
   background: rgba(36, 21, 13, 0.93);
   border: 1.5px solid var(--border-brass);
@@ -807,6 +809,27 @@ html, body {
     z-index: 45;
   }
   .action-cluster.open { display: flex; }
+  .turn-dock {
+    top: max(58px, calc(env(safe-area-inset-top) + 52px));
+    bottom: auto;
+    padding: 7px 10px;
+    gap: 6px;
+    width: min(96vw, 680px);
+  }
+  .rank-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+    padding-bottom: 2px;
+  }
+  .rank-chip { flex: 0 0 auto; }
+  .bluff-call-bar {
+    top: max(58px, calc(env(safe-area-inset-top) + 52px));
+    bottom: auto;
+    padding: 8px 12px;
+    gap: 8px;
+  }
   .diff-cards-row { grid-template-columns: 1fr; }
   .brass-modal,
   .setup-modal,
@@ -871,9 +894,10 @@ html, body {
     font-size: 0.7rem;
   }
   .turn-dock {
-    bottom: max(6px, env(safe-area-inset-bottom));
-    padding: 6px 10px;
-    gap: 6px;
+    top: max(48px, calc(env(safe-area-inset-top) + 46px));
+    bottom: auto;
+    padding: 5px 8px;
+    gap: 4px;
     max-width: min(96vw, 720px);
   }
   .rank-picker-wrap {
@@ -888,18 +912,21 @@ html, body {
   }
   .rank-chip {
     flex: 0 0 auto;
-    min-width: 34px;
-    min-height: 32px;
-    font-size: 0.78rem;
+    min-width: 32px;
+    height: 28px;
+    min-height: 28px;
+    font-size: 0.76rem;
   }
   .dock-btn {
-    min-height: 36px;
-    padding: 6px 12px;
-    font-size: 0.8rem;
+    height: 32px;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
   }
   .bluff-call-bar {
-    bottom: max(8px, env(safe-area-inset-bottom));
-    padding: 8px 12px;
+    top: max(48px, calc(env(safe-area-inset-top) + 46px));
+    bottom: auto;
+    padding: 6px 10px;
     gap: 8px;
   }
   .call-bluff-btn,
