@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b2419" />
     <title>TieBreak — Pookie 3D Table Games</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -101,6 +105,12 @@
           </svg>
           <span>Rules</span>
         </button>
+        <button id="btn-fullscreen" class="hud-btn" type="button" title="Toggle Fullscreen Landscape (F)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span id="fs-label">Fullscreen</span>
+        </button>
         <button id="btn-settings" class="hud-btn" type="button" title="Pause & Settings (Esc)">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" />
@@ -110,6 +120,21 @@
         </button>
       </nav>
     </header>
+
+    <!-- Mobile Portrait → Landscape Fullscreen Gate -->
+    <div id="landscape-gate" class="landscape-gate" role="dialog" aria-modal="true" aria-labelledby="landscape-title">
+      <div class="landscape-card">
+        <svg class="rotate-icon" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="18" y="10" width="28" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3" />
+          <circle cx="32" cy="47" r="2" fill="currentColor" />
+          <path d="M50 22a18 18 0 012 18m-4 2l4-2-1-4" fill="none" stroke="#e3be62" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <h2 id="landscape-title">Play in Horizontal Fullscreen</h2>
+        <p>Rotate your phone or tap below for the full 3D table view.</p>
+        <button id="btn-enter-landscape" class="primary-btn" type="button">Enter Fullscreen Landscape</button>
+        <button id="btn-dismiss-landscape" class="landscape-skip" type="button">Continue in portrait</button>
+      </div>
+    </div>
 
     <!-- Seat Nameplates (color paired with initial pawn icon + trick pips) -->
     <div id="seat-north" class="seat-badge seat-north">

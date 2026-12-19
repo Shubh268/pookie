@@ -1161,8 +1161,94 @@ body {
 }
 
 /* ==========================================================================
-   MOBILE PORTRAIT & LANDSCAPE
+   MOBILE PORTRAIT & LANDSCAPE + FULLSCREEN GATE
    ========================================================================== */
+
+html, body {
+  height: 100dvh;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Portrait → Landscape Fullscreen Gate (shown only on mobile portrait) */
+.landscape-gate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 40%, rgba(16, 62, 42, 0.96), rgba(9, 26, 19, 0.98));
+  backdrop-filter: blur(8px);
+}
+
+.landscape-gate.dismissed {
+  display: none !important;
+}
+
+.landscape-card {
+  width: min(340px, 100%);
+  padding: 24px 20px;
+  border-radius: 16px;
+  border: 1.5px solid var(--border-brass);
+  background: rgba(24, 15, 10, 0.94);
+  text-align: center;
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.landscape-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--brass-light, #e3be62);
+}
+
+.landscape-card p {
+  margin: 0;
+  font-size: 0.88rem;
+  opacity: 0.86;
+  line-height: 1.4;
+}
+
+.rotate-icon {
+  width: 56px;
+  height: 56px;
+  color: var(--paper);
+  animation: phoneTilt 2.2s ease-in-out infinite;
+}
+
+@keyframes phoneTilt {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.landscape-card .primary-btn {
+  width: 100%;
+  min-height: 46px;
+}
+
+.landscape-skip {
+  background: transparent;
+  border: 0;
+  color: rgba(253, 250, 243, 0.65);
+  font-size: 0.8rem;
+  padding: 6px 10px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (pointer: coarse) and (orientation: portrait), (max-width: 600px) and (orientation: portrait) {
+  .landscape-gate:not(.dismissed) {
+    display: flex;
+  }
+}
 
 @media (max-width: 900px) {
   .mobile-only {
@@ -1170,12 +1256,13 @@ body {
   }
   .action-cluster {
     position: fixed;
-    top: 66px;
-    right: 12px;
+    top: max(54px, calc(env(safe-area-inset-top) + 48px));
+    right: max(10px, env(safe-area-inset-right));
     flex-direction: column;
     align-items: stretch;
     display: none;
     min-width: 168px;
+    z-index: 45;
   }
   .action-cluster.open {
     display: flex;
@@ -1183,7 +1270,7 @@ body {
   .hud-btn {
     border-right: 0;
     border-bottom: 1px solid var(--border-dark);
-    min-height: 48px;
+    min-height: 44px;
   }
   .bid-chip-grid {
     grid-template-columns: repeat(5, 1fr);
@@ -1191,13 +1278,136 @@ body {
   .seat-west,
   .seat-east {
     top: 34%;
-    min-width: 108px;
-    padding: 6px 9px;
+    min-width: 104px;
+    padding: 5px 8px;
   }
   .seat-north {
-    top: 72px;
-    min-width: 112px;
-    padding: 6px 9px;
+    top: 66px;
+    min-width: 108px;
+    padding: 5px 8px;
+  }
+  .brass-modal,
+  .leather-drawer {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+}
+
+/* Compact phone landscape layout (e.g. 667x375 to 932x430) */
+@media (max-height: 540px) and (orientation: landscape), (max-width: 932px) and (pointer: coarse) and (orientation: landscape) {
+  .mobile-only {
+    display: inline-flex;
+  }
+  .top-bar {
+    padding: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left));
+    min-height: 44px;
+    gap: 6px;
+  }
+  .hud-link {
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
+  .title-block h1 {
+    font-size: 0.95rem;
+    line-height: 1.1;
+  }
+  .round-pips {
+    display: none;
+  }
+  .match-text {
+    font-size: 0.7rem;
+  }
+  .medallion-pill {
+    padding: 3px 8px;
+    gap: 5px;
+  }
+  .meta-label {
+    font-size: 0.6rem;
+  }
+  .meta-value {
+    font-size: 0.76rem;
+  }
+  .action-cluster {
+    position: fixed;
+    top: 48px;
+    right: max(10px, env(safe-area-inset-right));
+    flex-direction: column;
+    align-items: stretch;
+    display: none;
+    min-width: 164px;
+    z-index: 45;
+  }
+  .action-cluster.open {
+    display: flex;
+  }
+  .hud-btn {
+    min-height: 38px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+  .seat-badge {
+    min-width: 88px;
+    padding: 4px 7px;
+    font-size: 0.72rem;
+  }
+  .seat-north {
+    top: 48px;
+  }
+  .seat-west {
+    top: 38%;
+    left: max(8px, env(safe-area-inset-left));
+  }
+  .seat-east {
+    top: 38%;
+    right: max(8px, env(safe-area-inset-right));
+  }
+  .seat-south {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+  }
+  .bid-overlay {
+    padding: 48px 10px 8px;
+    align-items: flex-start;
+  }
+  .bid-board {
+    padding: 10px 12px;
+    max-width: min(640px, 96vw);
+    max-height: calc(100dvh - 56px);
+    overflow-y: auto;
+  }
+  .bid-head h2 {
+    font-size: 1rem;
+  }
+  .bid-tip {
+    font-size: 0.74rem;
+  }
+  .bid-chip-grid {
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+  .bid-chip {
+    min-height: 34px;
+    font-size: 0.85rem;
+  }
+  .start-diff-modal {
+    padding: 14px 16px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  .start-diff-cards {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .start-diff-card {
+    padding: 10px;
+  }
+  .start-diff-card span {
+    font-size: 0.74rem;
+  }
+  .brass-modal,
+  .leather-drawer {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
   }
 }
 

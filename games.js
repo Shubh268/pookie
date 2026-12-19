@@ -10,7 +10,7 @@ window.POOKIE_GAMES = [
     tagline: 'Call your tricks, spring Dynamic Trump, guard the ledger.',
     description:
       'Four players around a round felt table for 13 rounds of sharp trick-taking. Predict your wins before round one—the first player who runs out of a suit decides Trump on the spot.',
-    href: './TieBreak/index.html', // Root-relative target for GitHub Pages
+    href: './TieBreak/index.html', // Keep exact relative target
     status: 'playable', // "playable" | "beta" | "coming-soon"
     isNew: true,
     added: '2026-12-18',
