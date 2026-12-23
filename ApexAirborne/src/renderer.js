@@ -6,6 +6,7 @@ import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from '../vendor/postprocessing/ShaderPass.js';
+import { IS_PHONE } from './device.js';
 
 // Half-res bilateral-weighted crevice AO pass (depth/luma edge-preserving)
 const SubtleAOShader = {
@@ -293,7 +294,8 @@ export class GameRenderer {
     this.currentEnvRT = null;
     this.studioEnvRT = null;
 
-    this.quality = 'high';
+    this.quality = IS_PHONE ? 'low' : 'high';
+    this.renderer.shadowMap.enabled = !IS_PHONE;
     this.glowSetting = 'low';
     this.postFxMode = 'clean';
     this.filmGrain = 0.0;
@@ -477,17 +479,40 @@ export class GameRenderer {
   }
 
   attach(scene, camera) {
-    if (this.composer) {
-      this.composer.dispose();
-      this.composer = null;
-    }
-    if (this.hdrTarget) {
-      this.hdrTarget.dispose();
-      this.hdrTarget = null;
-    }
+    this._disposeComposer();
     this.scene = scene;
     this.camera = camera;
 
+    this._applyAnisotropy();
+    this.setMapColorGrade(this.mapGrade);
+    this.setQuality(this.quality);
+  }
+
+  _applyAnisotropy() {
+    if (!this.scene) return;
+    // Max anisotropic filtering: crisp road and ground at grazing angles (capped on Low to save bandwidth)
+    const max = this.renderer.capabilities.getMaxAnisotropy();
+    const aniso = this.quality === 'low' ? Math.min(4, max) : max;
+    this.scene.traverse((o) => {
+      for (const m of [].concat(o.material || [])) {
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) {
+          const t = m[k];
+          if (t && t.image && !t.isRenderTargetTexture && t.anisotropy < aniso) { t.anisotropy = aniso; t.needsUpdate = true; }
+        }
+      }
+    });
+  }
+
+  // Post-processing buffers are only allocated for Medium/High: Low draws straight to the screen.
+  _disposeComposer() {
+    for (const pass of [this.aoPass, this.bloomPass, this.fxaaPass, this.gradePass]) pass?.dispose?.();
+    this.composer?.dispose();
+    this.hdrTarget?.dispose();
+    this.composer = this.hdrTarget = this.aoPass = this.bloomPass = this.fxaaPass = this.gradePass = null;
+  }
+
+  _buildComposer() {
+    const { scene, camera } = this;
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(240, window.innerHeight);
     this.hdrTarget = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
@@ -509,31 +534,21 @@ export class GameRenderer {
     this.gradePass = new ShaderPass(UnifiedOutputShader);
     this.composer.addPass(this.gradePass);
 
-    // Max anisotropic filtering: crisp road and ground at grazing angles
-    const aniso = this.renderer.capabilities.getMaxAnisotropy();
-    scene.traverse((o) => {
-      for (const m of [].concat(o.material || [])) {
-        for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) {
-          const t = m[k];
-          if (t && t.image && !t.isRenderTargetTexture && t.anisotropy < aniso) { t.anisotropy = aniso; t.needsUpdate = true; }
-        }
-      }
-    });
-
     this.setMapColorGrade(this.mapGrade);
-    this.setQuality(this.quality);
-    this._applyPassStates();
-    this.resize();
+    this.setPhotoModeFX(this.photoDof, this.photoFilter);
   }
 
   setQuality(level) {
     this.quality = level;
+    document.body.classList.toggle('q-low', level === 'low');
     this.renderer.shadowMap.enabled = (level !== 'low');
+    if (level === 'low') this._disposeComposer();
+    else if (!this.composer && this.scene) { this._buildComposer(); this._applyAnisotropy(); }
     const s = level === 'high' ? 2 : 0;
     for (const rt of [this.composer?.renderTarget1, this.composer?.renderTarget2]) {
       if (rt && rt.samples !== s) { rt.samples = s; rt.dispose(); }
     }
-    this.autoScale = level === 'low' ? 0.80 : level === 'med' ? 0.95 : 1.0;
+    this.autoScale = level === 'low' ? (IS_PHONE ? 1.0 : 0.80) : level === 'med' ? 0.95 : 1.0;
     this.slowTimeAcc = 0;
     this.fastTimeAcc = 0;
     this._applyPassStates();
@@ -544,8 +559,9 @@ export class GameRenderer {
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(240, window.innerHeight);
     const maxDpr = this.quality === 'low' ? 1.0 : this.quality === 'med' ? 1.25 : 1.5;
-    const clampedScale = Math.max(0.70, Math.min(1.0, this.autoScale));
-    const dpr = Math.max(0.70, Math.min(window.devicePixelRatio || 1, maxDpr) * clampedScale);
+    const floor = this.quality === 'low' ? 0.65 : 0.70;
+    const clampedScale = Math.max(floor, Math.min(1.0, this.autoScale));
+    const dpr = Math.max(floor, Math.min(window.devicePixelRatio || 1, maxDpr) * clampedScale);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     if (this.camera) {
@@ -588,7 +604,20 @@ export class GameRenderer {
       return;
     }
 
-    if (this.quality === 'low') return;
+    if (this.quality === 'low') {
+      // Phones: trade resolution for frame rate if Low still can't hold ~45 fps.
+      if (!IS_PHONE) return;
+      const slow = this.frameTimeMs > 22.0;
+      const fast = this.frameTimeMs < 17.3;
+      this.slowTimeAcc = slow ? this.slowTimeAcc + dtMs / 1000 : 0;
+      this.fastTimeAcc = fast ? this.fastTimeAcc + dtMs / 1000 : 0;
+      const step = this.slowTimeAcc >= 1.0 ? -0.05 : this.fastTimeAcc >= 5.0 ? 0.05 : 0;
+      if (!step) return;
+      this.slowTimeAcc = this.fastTimeAcc = 0;
+      const next = Math.max(0.65, Math.min(1.0, Math.round((this.autoScale + step) * 100) / 100));
+      if (next !== this.autoScale) { this.autoScale = next; this.resize(); }
+      return;
+    }
     if (this.frameTimeMs > 19.0) {
       this.slowTimeAcc += dtMs / 1000;
       this.fastTimeAcc = 0;

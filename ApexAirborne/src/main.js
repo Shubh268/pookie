@@ -23,6 +23,7 @@ import {
   buyPitConsumable, resolvePitEvent,
 } from './run.js';
 import { UIManager } from './ui.js';
+import { IS_PHONE, IS_TOUCH, QA_MODE, enterFullscreen, fullscreenEl, initDevice } from './device.js';
 
 const FIXED_DT = 1 / 60;
 
@@ -114,6 +115,7 @@ class ApexAirborneGame {
     this.pitSparks = null;
     this._lastRunConfig = null;
 
+    initDevice();
     this.ui = new UIManager({
       playClick: () => { this.sound.unlock(); this.sound.playClick(); },
       isTouchMode: () => this.input.isTouchDevice,
@@ -135,9 +137,11 @@ class ApexAirborneGame {
       onAudioMixerChange: (buses) => this.sound.setBusVolumes(buses),
       playHover: () => this.sound.playHover(),
       onMuteChange: (m) => this.sound.setMuted(m),
-      onAutoAccelChange: (v) => { this.input.autoAccel = v; },
+      onAutoAccelChange: (v) => { this.input.autoAccel = v; document.body.classList.toggle('no-autoaccel', !v); },
       onAssistChange: (v) => { this.input.steerAssist = v; },
-      onTiltChange: (v) => { this.input.tiltEnabled = v; },
+      onTiltChange: (v) => { this.input.tiltEnabled = v; if (!v) this.input.tiltValue = 0; },
+      onTiltRequest: () => this.input.requestTiltPermission(),
+      onScreenChange: (name) => { if (name !== 'hud') this.input.clearTouch(); },
       onCalibrateTilt: () => this.input.calibrateTilt(),
       getKeyBindings: () => this.input.keyBindings,
       onSetKeyBinding: (a, c) => this.input.setKeyBinding(a, c),
@@ -158,14 +162,18 @@ class ApexAirborneGame {
     this.ui.renderKeyRemapUI();
     this._bindRobustnessHandlers();
 
-    this.input.bindTouchButton(document.getElementById('touch-left'), 'left');
-    this.input.bindTouchButton(document.getElementById('touch-right'), 'right');
+    this.input.bindSteerPad(document.getElementById('touch-left'), document.getElementById('touch-right'));
+    this.input.bindTouchButton(document.getElementById('touch-brake'), 'brake');
+    this.input.bindTouchButton(document.getElementById('touch-gas'), 'gas');
     this.input.bindTouchButton(document.getElementById('touch-drift'), 'drift');
     this.input.bindTouchButton(document.getElementById('touch-nitro'), 'nitro');
 
     this._bindShowroomDrag();
     this._bindPerkHotkeys();
+    this._bindTapSkips();
     window.addEventListener('resize', () => this._onResize());
+    // iOS reports stale sizes during rotation, so measure again once it settles.
+    window.addEventListener('orientationchange', () => setTimeout(() => this._onResize(), 300));
     this._onResize();
 
     this._initShowroom();
@@ -175,7 +183,7 @@ class ApexAirborneGame {
     this._prevShowroomRight = false;
     this._youProj = new THREE.Vector3();
     this._applyUrlParams();
-    if (this.state === 'menu' && !window.location.search) {
+    if (this.state === 'menu' && !QA_MODE) {
       this._initAttractMode();
     }
 
@@ -249,12 +257,32 @@ class ApexAirborneGame {
   }
 
   _bindPhotoOrbit() {
-    this.canvas.addEventListener('pointerdown', () => { if (this.state === 'photo') this.photoDragging = true; });
-    window.addEventListener('pointerup', () => { this.photoDragging = false; });
+    const pts = new Map();
+    let pinch = 0;
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.state !== 'photo') return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      pinch = 0;
+    });
+    const release = (e) => { pts.delete(e.pointerId); pinch = 0; };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
     window.addEventListener('pointermove', (e) => {
-      if (this.state !== 'photo' || !this.photoDragging) return;
-      this.photoYaw -= e.movementX * 0.008;
-      this.photoPitch = Math.max(0.05, Math.min(1.25, this.photoPitch + e.movementY * 0.006));
+      const last = pts.get(e.pointerId);
+      if (this.state !== 'photo' || !last) return;
+      const dx = e.clientX - last.x;
+      const dy = e.clientY - last.y;
+      last.x = e.clientX;
+      last.y = e.clientY;
+      if (pts.size >= 2) {
+        const [a, b] = [...pts.values()];
+        const gap = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch) this.photoDist = Math.max(4.5, Math.min(35, this.photoDist * (pinch / Math.max(1, gap))));
+        pinch = gap;
+        return;
+      }
+      this.photoYaw -= dx * 0.008;
+      this.photoPitch = Math.max(0.05, Math.min(1.25, this.photoPitch + dy * 0.006));
     });
     window.addEventListener('wheel', (e) => {
       if (this.state !== 'photo') return;
@@ -276,7 +304,10 @@ class ApexAirborneGame {
     document.getElementById('btn-photo-exit')?.addEventListener('click', () => this.togglePhotoMode(false));
     document.getElementById('btn-photo-save')?.addEventListener('click', () => this._savePhotoPng());
     document.getElementById('btn-pause-photo')?.addEventListener('click', () => {
-      if (this.state === 'paused') { this.state = 'racing'; this.togglePhotoMode(true); }
+      if (this.state === 'paused') {
+        this.state = this._pauseReturn === 'racing' ? 'racing' : 'countdown';
+        this.togglePhotoMode(true);
+      }
     });
     window.addEventListener('keydown', (e) => {
       if (this.state === 'photo' && (e.code === 'KeyH')) {
@@ -406,6 +437,33 @@ class ApexAirborneGame {
     }
   }
 
+  // Touch has no "any key": tapping skips the grid flyover and the highlight replay.
+  _bindTapSkips() {
+    window.addEventListener('pointerdown', (e) => {
+      if (this.state === 'flyover' && !e.target.closest('button')) this._skipFlyover = true;
+    });
+    window.addEventListener('click', (e) => {
+      if (this.state === 'replay' && (this._replayPlayTime || 0) > 0.4 && !e.target.closest('button')) this.input._skipPending = true;
+    });
+  }
+
+  // Keep the showroom car visible around the panels on narrow or short screens.
+  _frameShowroom() {
+    const cam = this.showroomCamera;
+    if (!cam) return;
+    const w = window.innerWidth;
+    const h = Math.max(1, window.innerHeight);
+    cam.clearViewOffset();
+    cam.fov = 32;
+    if (IS_TOUCH && h > w) {
+      cam.fov = 56;
+      cam.setViewOffset(w, h, 0, Math.round(h * 0.31), w, h);
+    } else if (IS_PHONE) {
+      cam.fov = 38;
+    }
+    cam.updateProjectionMatrix();
+  }
+
   _onResize() {
     this.renderer.resize();
     if (this.speedCanvas) {
@@ -415,7 +473,7 @@ class ApexAirborneGame {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     if (this.showroomCamera) {
       this.showroomCamera.aspect = aspect;
-      this.showroomCamera.updateProjectionMatrix();
+      this._frameShowroom();
     }
     if (this.attractCamera) {
       this.attractCamera.aspect = aspect;
@@ -496,6 +554,7 @@ class ApexAirborneGame {
     this.showroomScene.add(floor, pad, ring);
     buildShowroomBackdrop(this.showroomScene);
     this.showroomScene.environment = this.renderer.generateStudioEnv();
+    this._frameShowroom();
     this.renderer.attach(this.showroomScene, this.showroomCamera);
   }
 
@@ -549,7 +608,7 @@ class ApexAirborneGame {
       if (car) this._setShowroomCar(car, livery);
     } else {
       this.state = 'menu';
-      if (!window.location.search) this._initAttractMode();
+      if (!QA_MODE) this._initAttractMode();
       else this.renderer.attach(this.showroomScene, this.showroomCamera);
     }
   }
@@ -927,7 +986,7 @@ class ApexAirborneGame {
     this._lastRunConfig = finalCfg;
 
     // 2.3 Starter Draft: pick 1 of 3 seeded perks before Race 1 (Gauntlet & Quick Run, skipped in QA/test URLs)
-    if (finalCfg.mode !== 'free' && !finalCfg.starterPerkId && !window.location.search) {
+    if (finalCfg.mode !== 'free' && !finalCfg.starterPerkId && !QA_MODE) {
       const draftRng = createRng(`STARTER|${cleanSeed}`);
       const choices = rollPerkChoices(draftRng, [], 3);
       this.ui.openStarterDraft(choices, cleanSeed, (perkId) => {
@@ -997,10 +1056,30 @@ class ApexAirborneGame {
     return map;
   }
 
+  // Building a world blocks the main thread for seconds on a phone, so let the loading screen paint first.
   startCurrentStage() {
     const stage = getCurrentStage(this.run);
     if (!stage) return;
+    if (QA_MODE || this.benchState?.active || this._syncBuild) { this._buildStage(); return; }
+    this.sound.stopAllRaceAudio();
+    this.ui.closeOverlays();
+    this.ui.showLoading(this._buildEffectiveMap(stage.map, stage), stage.raceMode, stage.lapsOverride || stage.map.laps);
+    this.state = 'loading';
+    const token = this._buildToken = (this._buildToken || 0) + 1;
+    requestAnimationFrame(() => setTimeout(() => { if (token === this._buildToken) this._buildStage(); }, 30));
+  }
+
+  _buildStage() {
+    const stage = getCurrentStage(this.run);
+    if (!stage) return;
     this._disposeAttractMode();
+    this.input.clearTouch();
+    this.input._nitroPending = false;
+    this.input._pausePending = false;
+    this._skipFlyover = false;
+    this._pauseReturn = null;
+    this.accumulator = 0;
+    this.ui.clearRaceMessages();
     const map = this._buildEffectiveMap(stage.map, stage);
     const perkMods = getRunPerkMods(this.run);
     const playerCar = getCarById(this.run.carId);
@@ -1172,6 +1251,7 @@ class ApexAirborneGame {
     this._updateDensityOverlay();
     this.raceElapsed = 0;
     this.elimTimer = 45;
+    this.elimDuration = 45;
     this.gateScore = 0;
     this.freeRespawnsLeft = perkMods.freeRespawns || 0;
     this.slowMoTimer = 0;
@@ -1189,18 +1269,25 @@ class ApexAirborneGame {
   }
 
   togglePause(force) {
-    if (this.state !== 'racing' && this.state !== 'paused') return;
-    const nextPaused = force !== undefined ? force : (this.state === 'racing');
-    this.state = nextPaused ? 'paused' : 'racing';
+    const playing = this.state === 'racing' || this.state === 'countdown' || this.state === 'flyover';
+    if (!playing && this.state !== 'paused') return;
+    const nextPaused = force !== undefined ? force : playing;
     if (nextPaused) {
+      if (!playing) return;
+      this._pauseReturn = this.state;
+      this.state = 'paused';
+      this.input.clearTouch();
       this.ui.showPause(this.run?.mode === 'free');
       this.sound.stopAllRaceAudio();
     } else {
+      if (this.state !== 'paused') return;
+      this.state = this._pauseReturn || 'racing';
+      this.input._nitroPending = false;
       this.ui.closeOverlays();
       this.ui.showScreen('hud');
       const stage = getCurrentStage(this.run);
       if (stage?.map?.music) this.sound.startMusic(stage.map.music);
-      this.sound.updateContinuous(this.player, true);
+      if (this.state === 'racing') this.sound.updateContinuous(this.player, true);
     }
   }
 
@@ -1331,7 +1418,10 @@ class ApexAirborneGame {
     }
     this.playerRimLight = null;
     this.state = 'menu';
-    if (!window.location.search) {
+    this._buildToken = (this._buildToken || 0) + 1;
+    this.ui.hideLoading();
+    document.documentElement.style.removeProperty('--cyan');
+    if (!QA_MODE) {
       this._initAttractMode();
     } else {
       this.renderer.setExposure(1.04);
@@ -1438,7 +1528,7 @@ class ApexAirborneGame {
       outcome,
     };
 
-    const clip = (!window.location.search && outcome !== 'gameover' && !this.ui.settings.reduceMotion)
+    const clip = (!QA_MODE && outcome !== 'gameover' && !this.ui.settings.reduceMotion)
       ? this._buildReplayClip()
       : null;
     if (clip && clip.length >= 30) {
@@ -1579,7 +1669,7 @@ class ApexAirborneGame {
       raceElapsed: this.raceElapsed,
       gapAheadSec,
       gapBehindSec,
-      elimPct: Math.max(0, Math.min(1, this.elimTimer / 16)),
+      elimPct: Math.max(0, Math.min(1, this.elimTimer / (this.elimDuration || 45))),
       wrongWay,
       cornerDir,
       nearRamp,
@@ -1769,7 +1859,7 @@ class ApexAirborneGame {
       const inp = r.isPlayer
         ? playerInput
         : updateRivalAI(r, this.track, this.racers, this.player, this.playerLastStunt, this.run.difficulty, perkMods, dt, this.aiRng);
-      stepRacerPhysics(r, inp, this.track, perkMods, dt, events, { raceLocked: false, rivalMods: this.run?.mutators?.includes('lowgrav') ? { gravityMult: 0.65 } : {} });
+      stepRacerPhysics(r, inp, this.track, perkMods, dt, events, { raceLocked: false, totalLaps: stage.lapsOverride || stage.map.laps, rivalMods: this.run?.mutators?.includes('lowgrav') ? { gravityMult: 0.65 } : {} });
     }
 
     resolveRacerCollisions(this.racers, this.track, perkMods, events, { raceLocked: false, launchGrace: this.launchGraceTimer });
@@ -1874,6 +1964,7 @@ class ApexAirborneGame {
       this.elimTimer -= dt;
       if (this.elimTimer <= 0) {
         this.elimTimer = 35;
+        this.elimDuration = 35;
         const alive = this.racers.filter((r) => !r.eliminated).sort((a, b) => a.totalDist - b.totalDist);
         if (alive.length > 1) {
           const victim = alive[0];
@@ -1904,17 +1995,22 @@ class ApexAirborneGame {
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
     if (this._contextLost) return;
-    const step = 1000 / 60;
+    // Phones render menus at 30 fps to save battery and heat.
+    const inRace = this.state === 'racing' || this.state === 'countdown' || this.state === 'flyover';
+    const step = 1000 / (IS_PHONE && !inRace && this.state !== 'replay' && this.state !== 'photo' ? 30 : 60);
     if (now < (this._nextFrame || 0) - 2) return;
     this._nextFrame = Math.max((this._nextFrame || 0) + step, now + step * 0.5);
     const rawDt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
     if (rawDt > 0) {
       this.fps += ((1 / rawDt) - this.fps) * 0.08;
-      if (!this.benchState?.active) {
+      if (!this.benchState?.active && inRace) {
         this.renderer.trackFrameTime(rawDt * 1000, this.sunLight);
       }
     }
+
+    this._syncStateEffects();
+    if (this.state === 'loading') return;
 
     if (this.input.consumeDebugToggle()) this.ui.toggleDebug();
     if (this.input.consumeAlignDebugToggle()) {
@@ -2094,8 +2190,9 @@ class ApexAirborneGame {
 
     if (this.state === 'flyover') {
       this.flyoverTimer -= rawDt;
-      const anyKey = this.input.keys.size > 0;
-      if (anyKey || this.flyoverTimer <= 0) {
+      const skip = this.input.keys.size > 0 || this._skipFlyover;
+      this._skipFlyover = false;
+      if (skip || this.flyoverTimer <= 0) {
         this.ui.hideFlyoverCard();
         this.state = 'countdown';
         this.camCtrl.initialized = false;
@@ -2217,9 +2314,9 @@ class ApexAirborneGame {
       this.sound.updateContinuous(this.player, !this.benchState?.active, this.racers);
 
       // 2.5 Contextual one-time hints (first ramp approach & first nitro availability)
-      if (!this.benchState?.active && !window.location.search && this.raceElapsed > 1.2) {
+      if (!this.benchState?.active && !QA_MODE && this.raceElapsed > 1.2) {
         if (this.player.nitro >= this.player.nitroCap * 0.35 && this.player.nitroLevel === 0) {
-          this.ui.showContextualHint('nitro', 'NITRO READY! Press Space or N to boost — tap again in the Gold Zone for Perfect Nitro.');
+          this.ui.showContextualHint('nitro', IS_TOUCH ? 'NITRO READY! Tap NITRO, then tap again in the gold zone.' : 'NITRO READY! Press Space or N to boost — tap again in the Gold Zone for Perfect Nitro.');
         } else if (this.track?.ramps?.length) {
           const nearRamp = this.track.ramps.find((rmp) => {
             let ds = rmp.s - this.player.s;
@@ -2272,6 +2369,18 @@ class ApexAirborneGame {
     }
   }
 
+  // Lets CSS follow the game state, and clears race-only screen effects once the race stops.
+  _syncStateEffects() {
+    if (this.state === this._cssState) return;
+    this._cssState = this.state;
+    document.body.dataset.state = this.state;
+    if (this.state !== 'racing') {
+      document.body.style.setProperty('--rush', '0');
+      const sc = this.speedCanvas;
+      sc?.getContext('2d')?.clearRect(0, 0, sc.width, sc.height);
+    }
+  }
+
   // Tier 8 & 9: Menu back, Fullscreen, Blur Auto-Pause, Global Error Boundary, WebGL Context Recovery, ?test=leak & ?test=all
   _handleMenuBack() {
     if (this.ui.closeOverlays()) return;
@@ -2281,8 +2390,8 @@ class ApexAirborneGame {
 
   _toggleFullscreen() {
     try {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-      else document.exitFullscreen?.().catch(() => {});
+      if (!fullscreenEl()) enterFullscreen();
+      else (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
     } catch (_) {}
   }
 
@@ -2293,10 +2402,15 @@ class ApexAirborneGame {
       if (e.code === 'F11') { e.preventDefault(); this._toggleFullscreen(); }
     });
     const onBlurPause = () => {
-      if (this.state === 'racing' && this.ui?.settings?.autoPauseBlur !== false && !window.location.search) {
-        this.togglePause(true);
-      }
+      if (this.ui?.settings?.autoPauseBlur !== false && !QA_MODE) this.togglePause(true);
     };
+    // Android back gesture leaves fullscreen: pause instead of letting the race run on.
+    const onFsChange = () => {
+      if (IS_PHONE && !fullscreenEl() && !QA_MODE) this.togglePause(true);
+      setTimeout(() => this._onResize(), 100);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
     window.addEventListener('blur', onBlurPause);
     document.addEventListener('visibilitychange', () => { if (document.hidden) onBlurPause(); });
     if (this.canvas) {
@@ -2352,7 +2466,7 @@ class ApexAirborneGame {
     const maps = ['red-canyon', 'synthwave-grid', 'frostbite-pass'];
     this.run = createRunState({ mode: 'standard', carId: 'raptor-x', rivalCount: 5, difficulty: 'pro', seed: 'LEAK1' });
     for (let i = 0; i < 3; i++) {
-      this.run.schedule[this.run.stageIndex].map = MAPS.find((m) => m.id === maps[i]) || MAPS[0];
+      this.run.schedule[this.run.raceIndex].map = MAPS.find((m) => m.id === maps[i]) || MAPS[0];
       this.startCurrentStage();
       this.renderer.render(0, 0);
       completeRace(this.run, { position: 1, totalRacers: 6, stunts: { totalBarrelRolls: 1, totalFlatSpins: 0, totalKnockdowns: 1, totalNearMisses: 1, totalSmashes: 0, totalWrecks: 0, totalAirTime: 2.0 } });

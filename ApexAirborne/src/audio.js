@@ -49,6 +49,11 @@ export class SoundEngine {
     this._prevThrottle = 0;
     this._lastHoverAt = 0;
 
+    // Mobile browsers suspend audio after calls / app switches and only allow resume from a touch.
+    window.addEventListener('pointerup', () => {
+      if (this.ctx && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
+    });
+
     // Auto-suspend when tab is hidden, auto-resume on return
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;

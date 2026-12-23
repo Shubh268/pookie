@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050814" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Apex Airborne" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>APEX AIRBORNE — Arcade Racing Roguelike</title>
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
@@ -35,6 +43,7 @@
     <div class="menu-hero-wrap">
       <h1 class="hero-title">APEX AIRBORNE</h1>
       <p class="hero-sub">Arcade Stunt Racing Roguelike • 15 Cars • 10 Worlds • Zero Saves</p>
+      <p class="a2hs-tip">For fullscreen on iPhone: tap Share → Add to Home Screen.</p>
       <div class="menu-actions">
         <button id="btn-start-standard" class="btn btn-primary">GAUNTLET RUN (10 RACES)</button>
         <button id="btn-start-quick" class="btn">QUICK RUN (5 RACES)</button>
@@ -44,9 +53,9 @@
       </div>
     </div>
     <footer class="menu-footer">
-      <span id="build-stamp" class="build-stamp">v1.8.0 • 2026-12-20</span>
-      <span class="footer-sep">•</span>
-      <span>WASD/Arrows Steer • Shift Drift • Space Nitro • Esc Pause</span>
+      <span id="build-stamp" class="build-stamp">v1.9.0 • 2026-12-23</span>
+      <span class="footer-sep keyboard-only">•</span>
+      <span class="keyboard-only">WASD/Arrows Steer • Shift Drift • Space Nitro • Esc Pause</span>
       <span class="footer-sep">•</span>
       <a class="hub-link" href="../Parent/index.html">← Pookie Hub</a>
     </footer>
@@ -86,6 +95,7 @@
       </div>
 
       <div class="panel opts-panel">
+        <div class="opts-scroll">
         <div class="opt-row" id="setup-track-row"><label>Track</label><div id="setup-track-grid" class="map-card-grid"></div></div>
         <!-- 2.4 FREE RACE MAP GRID & OPTIONS -->
         <div id="setup-free-block" class="hidden">
@@ -156,6 +166,8 @@
         <div id="setup-mutators-block" class="opt-row">
           <label>Run Mutators <span id="setup-mutator-bonus" class="mutator-bonus-tag">+0% SCRAP</span></label>
           <div id="setup-mutators" class="mutator-grid"></div>
+        </div>
+
         </div>
 
         <button id="btn-launch-run" class="btn btn-primary">IGNITE RUN ▶</button>
@@ -317,7 +329,7 @@
   </div>
   <div id="density-overlay" class="density-overlay hidden"></div>
   <div id="carsheet-overlay" class="carsheet-overlay hidden"></div>
-  <div id="mobile-landscape-hint" class="mobile-landscape-hint">↻ ROTATE DEVICE TO LANDSCAPE FOR BEST RACING VIEW</div>
+  <div id="mobile-landscape-hint" class="mobile-landscape-hint">↻ Rotate to landscape for the best view</div>
   <div id="error-overlay" class="error-overlay hidden">
     <div class="modal-box" style="max-width:540px;">
       <h2 style="margin:0 0 8px; color:#f43f5e; letter-spacing:0.1em;">RUNTIME ERROR</h2>
@@ -337,9 +349,11 @@
       <button id="touch-left" class="touch-btn">◀</button>
       <button id="touch-right" class="touch-btn">▶</button>
     </div>
-    <div class="touch-cluster">
-      <button id="touch-drift" class="touch-btn">DRIFT</button>
+    <div class="touch-cluster touch-actions">
+      <button id="touch-gas" class="touch-btn">GAS</button>
       <button id="touch-nitro" class="touch-btn nitro">NITRO</button>
+      <button id="touch-brake" class="touch-btn brake">BRAKE</button>
+      <button id="touch-drift" class="touch-btn">DRIFT</button>
     </div>
   </div>
 
@@ -530,7 +544,7 @@
     <div class="pit-shell">
       <div class="pit-top-row">
         <div class="pit-header-block">
-          <h2 style="margin:0; color:var(--gold); letter-spacing:0.08em;">PIT STOP — PICK 1 PERK <span class="key-hint-inline">[1 / 2 / 3]</span></h2>
+          <h2 style="margin:0; color:var(--gold); letter-spacing:0.08em;">PIT STOP — PICK 1 PERK <span class="key-hint-inline keyboard-only">[1 / 2 / 3]</span></h2>
           <div class="pit-stats-bar">
             <span id="pit-scrap" style="font-weight:800; color:var(--gold);"></span>
             <span id="pit-integrity" style="font-weight:800; color:var(--green);"></span>

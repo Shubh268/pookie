@@ -1065,8 +1065,8 @@ html, body {
   border-radius: 99px;
   animation: deltaPop 0.9s ease-out both;
 }
-.hud-pos-delta.up { background: rgba(34, 197, 94, 0.25); color: #4ade80; border: 1px solid #22c55e; }
-.hud-pos-delta.down { background: rgba(244, 63, 94, 0.25); color: #fb7185; border: 1px solid #f43f5e; }
+.hud-pos-delta.gain { background: rgba(34, 197, 94, 0.25); color: #4ade80; border: 1px solid #22c55e; }
+.hud-pos-delta.loss { background: rgba(244, 63, 94, 0.25); color: #fb7185; border: 1px solid #f43f5e; }
 @keyframes deltaPop {
   0% { transform: translateY(6px) scale(1.25); opacity: 0; }
   25% { transform: translateY(0) scale(1); opacity: 1; }
@@ -1222,7 +1222,7 @@ html, body {
   letter-spacing: 0.06em;
   animation: toastIn 0.25s ease-out both;
 }
-.hud-toast.takedown { border-color: #f43f5e; background: rgba(65, 10, 26, 0.92); }
+.hud-toast.kind-takedown { border-color: #f43f5e; background: rgba(65, 10, 26, 0.92); }
 .hud-toast-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 @keyframes toastIn {
   from { opacity: 0; transform: translateY(-8px) scale(0.95); }
@@ -1491,23 +1491,16 @@ html, body {
   color: var(--gold);
   background: rgba(250, 204, 21, 0.14);
 }
-#hud {
-  transform-origin: center center;
-  font-size: calc(1rem * var(--hud-scale, 1));
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-}
+#screen-hud .hud-card, #screen-hud .hud-actions, #hud-nitro-wrap, #hud-minimap { zoom: var(--hud-scale, 1); }
 #touch-controls {
   padding-left: max(14px, env(safe-area-inset-left, 0px));
   padding-right: max(14px, env(safe-area-inset-right, 0px));
   padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
 }
-body.high-contrast .hud-pill,
-body.high-contrast .hud-box,
-body.high-contrast .modal-box,
-body.high-contrast .hud-nitro-wrap {
+body.high-contrast .hud-card,
+body.high-contrast .hud-btn,
+body.high-contrast .nitro-seg,
+body.high-contrast .modal-box {
   background: rgba(2, 6, 18, 0.96) !important;
   border-color: #ffffff !important;
   color: #ffffff !important;
@@ -1532,10 +1525,6 @@ body.cb-tritanopia { --cyan: #22d3ee; --pink: #fb7185; --gold: #f472b6; }
   letter-spacing: 0.08em;
   pointer-events: none;
 }
-@media (orientation: portrait) and (pointer: coarse) {
-  .mobile-landscape-hint { display: block; }
-}
-
 /* Tier 9: Global Error Overlay & Pause Build Stamp */
 .pause-build-stamp {
   margin-top: 10px;
@@ -1574,9 +1563,6 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opac
 background:repeating-conic-gradient(from 0deg at 50% 48%,transparent 0 4deg,rgba(255,255,255,.22) 4.2deg,transparent 4.5deg 9deg);
 -webkit-mask:radial-gradient(ellipse at center,transparent 45%,#000 80%);mask:radial-gradient(ellipse at center,transparent 45%,#000 80%)}
 .hud-flyover-card{bottom:auto!important;top:96px!important}
-@media (pointer:coarse){#hud-minimap{bottom:auto!important;top:145px!important;transform:scale(.6);transform-origin:top left}
-.hud-card.speedo{bottom:110px!important;transform:scale(.7);transform-origin:bottom right}}
-
 .pit-shell{height:100%}
 .pit-top-row{margin-bottom:auto}
 .map-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
@@ -1596,3 +1582,223 @@ background:repeating-conic-gradient(from 0deg at 50% 48%,transparent 0 4deg,rgba
 #screen-setup .map-card{flex-direction:column;align-items:stretch;gap:4px}
 #setup-track-grid{max-height:190px}
 .map-thumb{width:100%;aspect-ratio:16/9;border-radius:7px;display:block;flex-shrink:0}
+
+/* ============ SHARED: menus, modals, options column ============ */
+.opts-scroll { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.opts-scroll > * { flex-shrink: 0; }
+#screen-setup .opts-panel { overflow: hidden; }
+#btn-launch-run { position: static; }
+.settings-modal { display: flex; flex-direction: column; overflow: hidden; }
+.settings-pane { min-height: 0; overflow-y: auto; flex: 0 1 auto; }
+.settings-pane > * { flex-shrink: 0; }
+.settings-modal .modal-head, .settings-modal .settings-tabs, .settings-modal .modal-foot { flex-shrink: 0; }
+.pause-box { overflow-y: auto; }
+.a2hs-tip { display: none; }
+.touch-btn.brake { border-color: var(--pink); color: #fda4af; }
+.touch-btn.brake.active { background: var(--pink); color: #020617; }
+#touch-gas { visibility: hidden; }
+body.no-autoaccel #touch-gas { visibility: visible; }
+.touch-actions { display: grid; grid-template-columns: 1fr 1fr; }
+body.q-low #speed-canvas { display: none; }
+body[data-state="replay"] #screen-hud > :not(#hud-replay-badge),
+body[data-state="replay"] #touch-controls { display: none !important; }
+
+/* ============ TOUCH DEVICES ============ */
+body.is-touch { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body.is-touch button, body.is-touch select, body.is-touch input { touch-action: manipulation; }
+body.is-touch #game-canvas, body.is-touch #touch-controls, body.is-touch .touch-cluster, body.is-touch .touch-btn { touch-action: none; }
+body.is-touch .keyboard-only,
+body.is-touch .remap-head, body.is-touch .remap-list, body.is-touch .perk-key-badge { display: none !important; }
+body.is-touch.no-fullscreen-api .a2hs-tip { display: block; margin: 0 0 8px; font-size: 0.7rem; color: var(--gold); }
+body.is-touch .screen { padding: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
+/* blur and full-screen overlays are expensive on mobile GPUs */
+body.is-touch * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+body.is-touch::after { display: none; }
+body.is-touch .btn:hover, body.is-touch .perk-card:hover, body.is-touch .livery-swatch:hover,
+body.is-touch #screen-setup button:hover { transform: none; }
+body.is-touch .hud-btn { min-height: 40px; min-width: 58px; font-weight: 800; }
+body.is-touch .hud-hint-close { min-width: 32px; min-height: 32px; }
+body.is-touch .modal-box { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+
+/* in-race layout */
+body.is-touch #screen-hud .hud-card { box-shadow: none; padding: 5px 9px; }
+body.is-touch .hud-pos-val { font-size: 1.45rem; }
+body.is-touch .hud-lap-val, body.is-touch .hud-race-time { font-size: 0.72rem; }
+body.is-touch .hud-gaps { font-size: 0.64rem; margin: 1px 0; }
+body.is-touch .integrity-wrap { width: 122px; margin-top: 2px; }
+body.is-touch .integrity-head { font-size: 0.6rem; margin-bottom: 2px; }
+body.is-touch .integrity-bar { height: 6px; }
+body.is-touch #hud-perks { display: none; }
+body.is-touch .hud-center-card { min-width: 0; max-width: 42vw; }
+body.is-touch .hud-mode-tag { font-size: 0.6rem; }
+body.is-touch .hud-mode-status { font-size: 0.74rem; }
+body.is-touch #screen-hud .hud-bottom { padding: 0; }
+body.is-touch #hud-minimap { position: fixed; top: calc(56px + env(safe-area-inset-top, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); width: 84px; height: 84px; }
+body.is-touch #hud-nitro-wrap { position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(260px, 32vw); }
+body.is-touch .nitro-segments { height: 13px; }
+body.is-touch #screen-hud .speedo { position: fixed; left: 50%; bottom: calc(36px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); min-width: 0; padding: 1px 12px; display: flex; align-items: baseline; gap: 5px; border-left: none; background: rgba(5, 8, 20, 0.6); }
+body.is-touch .speed-gauge { display: none; }
+body.is-touch #hud-speed { font-size: 1.45rem; }
+body.is-touch #hud-combo { margin: 0; }
+body.is-touch #touch-controls { padding: 0 max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); }
+body.is-touch .touch-cluster { gap: 8px; }
+body.is-touch .touch-btn { width: 66px; height: 66px; font-size: 0.74rem; padding: 0; }
+body.is-touch #touch-left, body.is-touch #touch-right { width: 80px; height: 80px; font-size: 1.2rem; }
+body.is-touch #hud-popups { top: 56px; width: 100%; }
+body.is-touch .stunt-popup { font-size: 0.76rem; padding: 4px 12px; max-width: 60vw; text-align: center; }
+body.is-touch .hud-toasts { top: 92px; }
+body.is-touch .hud-toast { font-size: 0.68rem; padding: 4px 10px; white-space: nowrap; }
+body.is-touch .hud-hint { top: 56px; max-width: 62vw; font-size: 0.7rem; padding: 4px 12px; z-index: 27; }
+body.is-touch .hud-corner-ind, body.is-touch .hud-ramp-hint { top: 118px; font-size: 0.68rem; white-space: nowrap; }
+body.is-touch .hud-wrong-way { font-size: 1rem; white-space: nowrap; }
+body.is-touch #hud-countdown { font-size: 4.2rem; top: 36%; }
+body.is-touch .hud-replay-badge { top: 10px; white-space: nowrap; font-size: 0.7rem; }
+/* grid flyover: only the title card, out of the way of the view */
+body.is-touch[data-state="flyover"] #screen-hud .hud-center-card,
+body.is-touch[data-state="flyover"] #screen-hud .hud-rank-card,
+body.is-touch[data-state="flyover"] .hud-bottom,
+body.is-touch[data-state="flyover"] #touch-controls { display: none !important; }
+body.is-touch .hud-flyover-card { top: auto !important; bottom: 14px !important; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 8px 12px; }
+body.is-touch #flyover-map-canvas { width: 86px; height: 62px; }
+body.is-touch .flyover-title { font-size: 1.1rem; }
+
+/* photo mode */
+body.is-touch #photo-badge { bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); white-space: nowrap; font-size: 0.68rem; }
+body.is-touch .photo-controls { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: max-content; max-width: 96vw; justify-content: center; }
+
+.mobile-landscape-hint { white-space: nowrap; top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+@media (orientation: portrait) {
+  body.is-touch[data-state="menu"] .mobile-landscape-hint { display: block; }
+}
+
+/* ============ PORTRAIT PHONES ============ */
+@media (orientation: portrait) and (max-width: 600px) {
+  body.is-touch #screen-hud .hud-top { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "rank actions" "rank center"; align-items: start; justify-items: end; gap: 6px; }
+  body.is-touch .hud-rank-card { grid-area: rank; justify-self: start; }
+  body.is-touch .hud-actions { grid-area: actions; }
+  body.is-touch .hud-center-card { grid-area: center; max-width: 100%; }
+  body.is-touch #hud-minimap { top: calc(132px + env(safe-area-inset-top, 0px)); }
+  body.is-touch #hud-nitro-wrap { width: 62vw; bottom: calc(172px + env(safe-area-inset-bottom, 0px)); }
+  body.is-touch #screen-hud .speedo { bottom: calc(200px + env(safe-area-inset-bottom, 0px)); }
+  body.is-touch .touch-btn { width: 62px; height: 62px; }
+  body.is-touch #touch-left, body.is-touch #touch-right { width: 70px; height: 70px; }
+  body.is-touch #hud-popups { top: 232px; }
+  body.is-touch .stunt-popup { max-width: 90vw; }
+  body.is-touch .hud-toasts { top: 268px; }
+  body.is-touch .hud-hint { top: 228px; max-width: 92vw; width: max-content; border-radius: 14px; }
+  body.is-touch .hud-corner-ind, body.is-touch .hud-ramp-hint { top: 304px; }
+  body.is-touch .hud-flyover-card { bottom: 24px !important; }
+  body.is-touch #photo-badge { font-size: 0.6rem; }
+
+  body.is-touch .menu-footer { flex-direction: column; gap: 2px; bottom: 46px; width: max-content; }
+  body.is-touch .menu-footer .footer-sep { display: none; }
+  body.is-touch .hero-title { font-size: 2.5rem; }
+  body.is-touch .hero-sub { font-size: 0.68rem; margin-bottom: 18px; }
+
+  /* showroom: car on top, panels scroll underneath, launch button always reachable */
+  body.is-touch #screen-setup { justify-content: flex-start; overflow-y: auto; background: linear-gradient(180deg, rgba(5, 8, 20, 0.5), rgba(5, 8, 20, 0) 20%, rgba(5, 8, 20, 0.9) 45%); }
+  body.is-touch .setup-top { flex-shrink: 0; gap: 8px; }
+  body.is-touch #setup-title { font-size: 1rem; flex: 1; text-align: right; }
+  body.is-touch .setup-hint-pill { display: none; }
+  body.is-touch .setup-body { margin-top: 30vh; flex-direction: column; flex-wrap: nowrap; align-items: stretch; flex-shrink: 0; }
+  body.is-touch #screen-setup .panel { width: 100%; max-height: none; overflow: visible; flex-shrink: 0; }
+  body.is-touch .opts-scroll { overflow: visible; }
+  body.is-touch #btn-launch-run { position: sticky; bottom: 0; }
+}
+
+/* ============ LANDSCAPE PHONES ============ */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.is-touch #screen-main { justify-content: safe center; }
+  body.is-touch .hero-title { font-size: 2.1rem; }
+  body.is-touch .hero-sub { font-size: 0.62rem; margin: 2px 0 12px; }
+  body.is-touch #screen-main .menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(520px, 92vw); }
+  body.is-touch #screen-main #btn-start-standard { grid-column: 1 / -1; }
+  body.is-touch #screen-main .btn { padding: 11px 10px; font-size: 0.84rem; }
+  body.is-touch .menu-footer { bottom: 6px; padding: 3px 12px; font-size: 0.66rem; flex-wrap: nowrap; white-space: nowrap; }
+
+  body.is-touch #screen-setup { justify-content: flex-start; overflow: hidden; gap: 6px; }
+  body.is-touch .setup-top { flex-shrink: 0; }
+  body.is-touch .setup-top .btn { padding: 7px 12px; font-size: 0.76rem; }
+  body.is-touch #setup-title { font-size: 1rem; }
+  body.is-touch .setup-hint-pill { font-size: 0.64rem; }
+  body.is-touch .setup-body { flex: 1; min-height: 0; flex-wrap: nowrap; align-items: stretch; }
+  body.is-touch #screen-setup .panel { max-height: 100%; padding: 10px; border-radius: 14px; }
+  body.is-touch .car-panel { width: min(256px, 33vw); overflow-y: auto; }
+  body.is-touch .opts-panel { width: min(290px, 38vw); gap: 8px; }
+  body.is-touch .car-nav .btn { min-width: 40px; min-height: 34px; }
+  body.is-touch .car-meta-row { margin: 2px 0 4px; }
+  body.is-touch .car-trait-box { padding: 3px 8px; margin-bottom: 5px; }
+  body.is-touch .car-trait { font-size: 0.66rem; }
+  body.is-touch .stat-row { margin-bottom: 1px; font-size: 0.64rem; grid-template-columns: 60px 1fr 50px; gap: 6px; }
+  body.is-touch .stat-num { font-size: 0.62rem; white-space: nowrap; }
+  body.is-touch .livery-section { margin-top: 5px; padding-top: 5px; }
+  body.is-touch .livery-head { margin-bottom: 4px; }
+  body.is-touch .livery-swatches { margin-bottom: 5px; flex-wrap: wrap; }
+  body.is-touch .map-card-grid { max-height: 150px; }
+  body.is-touch #btn-launch-run { padding: 10px; flex-shrink: 0; }
+
+  body.is-touch .modal-box { padding: 10px 16px; }
+  body.is-touch .modal-box h2 { font-size: 1.15rem; }
+  body.is-touch .modal-head { margin-bottom: 6px; }
+  body.is-touch .settings-modal { max-width: 620px; width: 94vw; }
+  body.is-touch .settings-tabs { margin-bottom: 8px; }
+  body.is-touch .settings-tab { min-height: 34px; }
+  body.is-touch .modal-foot { margin-top: 8px; padding-top: 8px; }
+  body.is-touch .howto-body { min-height: 0; padding: 4px; }
+  body.is-touch .howto-body p { font-size: 0.8rem; }
+  body.is-touch .howto-dots { margin-bottom: 4px; }
+
+  body.is-touch .pause-box { max-width: 520px; }
+  body.is-touch .pause-box .menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  body.is-touch .pause-box .btn { padding: 10px; font-size: 0.82rem; }
+  body.is-touch #btn-pause-resume { grid-column: 1 / -1; }
+  body.is-touch .confirm-box { margin-top: 8px; }
+
+  body.is-touch .pit-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  body.is-touch .perk-card { padding: 9px 10px; border-radius: 10px; }
+  body.is-touch .perk-name { font-size: 0.86rem; margin: 2px 0; }
+  body.is-touch .perk-desc { font-size: 0.7rem; line-height: 1.3; }
+  body.is-touch .perk-rarity, body.is-touch .perk-tag-badge { font-size: 0.56rem; }
+  body.is-touch .draft-modal { max-width: 94vw; }
+  body.is-touch #draft-subtitle { margin-bottom: 8px !important; }
+
+  body.is-touch #screen-pitstop { justify-content: flex-start; overflow-y: auto; }
+  body.is-touch .pit-shell { height: auto; gap: 6px; margin: auto 0; flex-shrink: 0; }
+  body.is-touch .pit-top-row { margin: 0; gap: 8px; flex-wrap: nowrap; }
+  body.is-touch .pit-header-block { padding: 6px 10px; flex: 1; min-width: 0; }
+  body.is-touch .pit-header-block h2 { font-size: 0.95rem; }
+  body.is-touch .pit-stats-bar { margin-top: 2px; font-size: 0.74rem; }
+  body.is-touch .pit-header-block .btn { padding: 6px 10px !important; font-size: 0.68rem !important; }
+  body.is-touch .pit-next-card { padding: 6px 10px; gap: 8px; }
+  body.is-touch #pit-next-map { width: 76px; height: 54px; }
+  body.is-touch .pit-next-title { font-size: 0.84rem; }
+  body.is-touch .pit-next-meta, body.is-touch .pit-next-sub { font-size: 0.62rem; margin-top: 1px; }
+  body.is-touch .pit-tag-bonuses, body.is-touch .pit-shop-row, body.is-touch .pit-event-banner { margin: 0; }
+  body.is-touch .tag-pill { font-size: 0.6rem; padding: 2px 7px; }
+  body.is-touch .pit-event-banner { padding: 5px 10px; font-size: 0.68rem; }
+
+  body.is-touch #res-title { font-size: 1.5rem !important; }
+  body.is-touch #res-subtitle { margin: 0 0 4px !important; font-size: 0.76rem; }
+  body.is-touch .res-scrap-total { font-size: 1.1rem; }
+  body.is-touch #res-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 8px 0; gap: 6px; }
+  body.is-touch .stats-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 8px 0; gap: 6px; }
+  body.is-touch .stats-grid > div { padding: 5px; font-size: 0.64rem; }
+  body.is-touch .stats-grid b { font-size: 0.98rem; }
+  body.is-touch #end-title { font-size: 1.4rem !important; }
+  body.is-touch #end-subtitle { margin: 2px 0 !important; font-size: 0.74rem; }
+  body.is-touch .run-code-box { margin: 4px 0; padding: 4px 10px; font-size: 0.72rem; }
+  body.is-touch .end-history { max-height: 62px; margin: 4px 0 8px; }
+  body.is-touch .end-actions .btn { padding: 9px 14px; font-size: 0.78rem; }
+}
+
+body.is-touch .hud-actions { margin-left: auto; }
+body.is-touch .hud-toast:nth-last-child(n+3) { display: none; }
+body.is-touch #hud-nitro-wrap .perfect-track { margin-top: 30px; }
+.free-opts-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.free-opts-row select { width: 100%; min-width: 0; }
+/* name tags sit behind the HUD cards, not over them */
+body.is-touch .hud-nameplates { z-index: -1; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body.is-touch #screen-hud .hud-center-card { position: fixed; top: max(8px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: 38vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.is-touch .hud-center-card .hud-mode-tag { overflow: hidden; text-overflow: ellipsis; }
+}

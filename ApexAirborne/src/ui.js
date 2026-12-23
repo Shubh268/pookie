@@ -9,6 +9,8 @@ import { RIVAL_ROSTER, createRivalLineup } from './ai.js';
 import { createRng, randomSeedString } from './rng.js';
 import { RACE_MODE_LABELS, RUN_MUTATORS, computeMutatorScrapMult, formatRunCode, getWeatherModifier } from './run.js';
 import { computeTrackPreview } from './track.js';
+import { getRunPerkMods } from './run.js';
+import { IS_PHONE, IS_TOUCH } from './device.js';
 
 const DIFFICULTY_INFO = {
   rookie: 'Relaxed AI pace (86% speed), higher rival wreck rate (1.35×), light damage, 0.9× Scrap.',
@@ -50,8 +52,22 @@ const LOADING_TIPS = [
   'Slam rivals while boosting to score Takedowns and refill your Nitro bar.',
   'Watch your Integrity bar—wrecks carry over between races in Gauntlet and Quick Runs.',
   'Cursed Perks come with a trade-off, but their speed or Scrap upside can carry a Legend run.',
-  'Use C during a race to switch between Chase, Close Chase, Bumper, and Hood cameras.',
+  IS_TOUCH ? 'Tap CAM during a race to switch between Chase, Close Chase, Bumper, and Hood cameras.' : 'Use C during a race to switch between Chase, Close Chase, Bumper, and Hood cameras.',
 ];
+
+// Keyboard hints make no sense on a touch screen.
+const TOUCH_HOWTO_KEYS = [
+  '◀ ▶ to Steer • Throttle is automatic • BRAKE to slow down',
+  'Hold DRIFT while steering • Release to boost out',
+  'Tap NITRO • Tap again in the Gold Zone for Perfect Nitro',
+  'Curved Ramp = Barrel Roll • DRIFT + Flat Ramp = Flat Spin',
+  'Tap a card in the Pit Stop or Starter Draft to pick a Perk',
+];
+
+const endTitle = (run) => {
+  if (!run.victory) return 'RUN TERMINATED';
+  return run.mode === 'free' ? 'RACE COMPLETE' : run.mode === 'quick' ? 'QUICK RUN CONQUERED!' : 'GAUNTLET CONQUERED!';
+};
 
 export class UIManager {
   constructor(callbacks) {
@@ -76,12 +92,12 @@ export class UIManager {
     this._shownHints = new Set();
     this._hintTimer = null;
     this._lastEndRun = null;
-    this.buildStamp = 'v1.8.0 • 2026-12-20';
+    this.buildStamp = 'v1.9.0 • 2026-12-23';
     this.hasSavedQuality = false;
     this._settingsDefaults = {
-      hqDefault: true, quality: 'high', glow: 'low', postfx: 'clean', motionblur: 'off',
+      hqDefault: true, touchDefaults: IS_TOUCH, quality: IS_PHONE ? 'low' : 'high', glow: 'low', postfx: 'clean', motionblur: 'off',
       grain: 0, ao: true, aa: true, volume: 0.65, sfxVol: 0.80, musicVol: 0.55, engineVol: 0.70, mute: false,
-      autoaccel: false, assist: false, tilt: false, shake: 100, fov: true, reduceMotion: false,
+      autoaccel: IS_TOUCH, assist: IS_TOUCH, tilt: false, shake: 100, fov: true, reduceMotion: false,
       flashIntensity: 100, colorblind: 'none', hudScale: 100, highContrast: false, autoPauseBlur: true,
     };
     this.settings = { ...this._settingsDefaults };
@@ -112,6 +128,35 @@ export class UIManager {
     this._updateDifficultyDesc();
     this._updateRivalLabel();
     this._applySettingsToUIAndEngine();
+    if (IS_TOUCH) this._applyTouchCopy();
+  }
+
+  _applyTouchCopy() {
+    const text = (sel, v) => { const e = document.querySelector(sel); if (e) e.textContent = v; };
+    text('.setup-hint-pill', 'Drag the car to rotate it');
+    text('.draft-eyebrow', 'PRE-RACE STARTER DRAFT • TAP A CARD');
+    text('.flyover-skip', 'TAP TO SKIP');
+    text('#hud-replay-badge', '★ HIGHLIGHT REPLAY — TAP TO SKIP');
+    text('#btn-pause-photo', 'PHOTO MODE');
+    text('#btn-pause-fullscreen', 'FULLSCREEN');
+    text('#btn-photo-hide', 'HIDE UI');
+    text('#photo-badge', 'PHOTO MODE — Drag to orbit • Pinch to zoom');
+    const list = document.querySelector('#modal-controls .controls-list');
+    if (list) {
+      list.innerHTML = [['Steer', '◀ ▶ buttons or tilt'], ['Accelerate', 'Automatic'], ['Brake', 'BRAKE'],
+        ['Drift (charge Nitro)', 'DRIFT + steer'], ['Nitro / Perfect Nitro', 'NITRO'], ['Switch Camera', 'CAM'], ['Pause', 'PAUSE']]
+        .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+    }
+  }
+
+  // Drop toasts and popups left over from the previous race.
+  clearRaceMessages() {
+    for (const id of ['hud-toasts', 'hud-popups']) document.getElementById(id)?.replaceChildren();
+    this.hideContextualHint();
+    this.showCountdown('');
+    for (const id of ['hud-wrong-way', 'hud-corner-ind', 'hud-ramp-hint', 'hud-combo-wrap', 'hud-drift-gauge', 'hud-pos-delta']) {
+      document.getElementById(id)?.classList.add('hidden');
+    }
   }
 
   _loadSettings() {
@@ -122,7 +167,13 @@ export class UIManager {
         if (parsed && typeof parsed === 'object') {
           if (parsed.quality) this.hasSavedQuality = true;
           this.settings = { ...this._settingsDefaults, ...parsed };
-          if (!parsed.hqDefault) { this.settings.quality = 'high'; this.settings.hqDefault = true; }
+          if (!parsed.hqDefault) { this.settings.quality = IS_PHONE ? 'low' : 'high'; this.settings.hqDefault = true; }
+          // One-time fix-up for phones that saved the old desktop defaults (no throttle, High quality).
+          if (IS_TOUCH && !parsed.touchDefaults) {
+            Object.assign(this.settings, { touchDefaults: true, autoaccel: true, assist: true });
+            if (IS_PHONE) this.settings.quality = 'low';
+            this._saveSettings();
+          }
         }
       }
     } catch { /* in-memory fallback */ }
@@ -161,7 +212,7 @@ export class UIManager {
     setChk('opt-tilt', s.tilt);
     setVal('opt-shake', s.shake); setTxt('opt-shake-val', `${s.shake}%`);
     setVal('opt-flash', s.flashIntensity ?? 100); setTxt('opt-flash-val', `${s.flashIntensity ?? 100}%`);
-    setVal('opt-hud-scale', s.hudScale ?? 100); setTxt('opt-hud-scale-val', `${s.hudScale ?? 100}%`);
+    setVal('opt-hudscale', s.hudScale ?? 100); setTxt('opt-hudscale-val', `${s.hudScale ?? 100}%`);
     setVal('opt-colorblind', s.colorblind || 'none');
     setChk('opt-fov', s.fov);
     setChk('opt-reduce-motion', s.reduceMotion);
@@ -256,7 +307,7 @@ export class UIManager {
     const p = HOWTO_PAGES[this._howtoPage];
     const body = document.getElementById('howto-page-body');
     if (body && p) {
-      body.innerHTML = `<h3>${p.title}</h3><p>${p.body}</p><div class="howto-keys">${p.keys}</div>`;
+      body.innerHTML = `<h3>${p.title}</h3><p>${p.body}</p><div class="howto-keys">${IS_TOUCH ? TOUCH_HOWTO_KEYS[this._howtoPage] : p.keys}</div>`;
     }
     const counter = document.getElementById('howto-counter');
     if (counter) counter.textContent = `${this._howtoPage + 1} / ${HOWTO_PAGES.length}`;
@@ -384,6 +435,7 @@ export class UIManager {
     if (name !== 'results') {
       this._stopConfetti();
     }
+    this.cb.onScreenChange?.(name);
     const touchEl = document.getElementById('touch-controls');
     if (touchEl) {
       touchEl.classList.toggle('hidden', name !== 'hud' || !this.cb.isTouchMode());
@@ -552,11 +604,11 @@ export class UIManager {
     });
     bindSetting('opt-mute', 'change', 'mute', (t) => t.checked, (v) => this.cb.onMuteChange(v));
     document.querySelectorAll('.btn').forEach((b) => {
-      b.addEventListener('pointerenter', () => this.cb.playHover?.());
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.cb.playHover?.(); });
     });
     bindSetting('opt-autoaccel', 'change', 'autoaccel', (t) => t.checked, (v) => this.cb.onAutoAccelChange(v));
     bindSetting('opt-assist', 'change', 'assist', (t) => t.checked, (v) => this.cb.onAssistChange(v));
-    bindSetting('opt-tilt', 'change', 'tilt', (t) => t.checked, (v) => this.cb.onTiltChange(v));
+    bindSetting('opt-tilt', 'change', 'tilt', (t) => t.checked, (v) => { if (v) this.cb.onTiltRequest?.(); this.cb.onTiltChange(v); });
     bindSetting('opt-shake', 'input', 'shake', (t) => parseFloat(t.value), (v) => {
       const lbl = document.getElementById('opt-shake-val'); if (lbl) lbl.textContent = `${v}%`;
       this.cb.onShakeChange?.(this.settings.reduceMotion ? 0 : v / 100);
@@ -565,8 +617,8 @@ export class UIManager {
       const lbl = document.getElementById('opt-flash-val'); if (lbl) lbl.textContent = `${v}%`;
       this.cb.onFlashIntensityChange?.(this.settings.reduceMotion ? 0 : v / 100);
     });
-    bindSetting('opt-hud-scale', 'input', 'hudScale', (t) => parseFloat(t.value), (v) => {
-      const lbl = document.getElementById('opt-hud-scale-val'); if (lbl) lbl.textContent = `${v}%`;
+    bindSetting('opt-hudscale', 'input', 'hudScale', (t) => parseFloat(t.value), (v) => {
+      const lbl = document.getElementById('opt-hudscale-val'); if (lbl) lbl.textContent = `${v}%`;
       document.documentElement.style.setProperty('--hud-scale', String(v / 100));
     });
     bindSetting('opt-colorblind', 'change', 'colorblind', (t) => t.value, () => this._applySettingsToUIAndEngine());
@@ -575,13 +627,11 @@ export class UIManager {
     bindSetting('opt-fov', 'change', 'fov', (t) => t.checked, (v) => this.cb.onFovEffectChange?.(!this.settings.reduceMotion && v));
     bindSetting('opt-reduce-motion', 'change', 'reduceMotion', (t) => t.checked, () => this._applySettingsToUIAndEngine());
     on('btn-cal-tilt', 'click', () => { this.cb.playClick(); const z = this.cb.onCalibrateTilt?.(); const st = document.getElementById('remap-status'); if (st) st.textContent = `Tilt calibrated (zero = ${Math.round(z || 0)}°).`; });
-    on('btn-remap-reset', 'click', () => { this.cb.playClick(); this.cb.onResetKeyBindings?.(); this.renderKeyRemapUI(); });
     this.renderKeyRemapUI();
 
     // Pause screen
     on('btn-pause-resume', 'click', () => { this.cb.playClick(); this.cb.onResume(); });
     on('btn-pause-restart', 'click', () => { this.cb.playClick(); this.cb.onRestartRace(); });
-    on('btn-pause-fullscreen', 'click', () => { this.cb.playClick(); this.cb.onToggleFullscreen?.(); });
     on('btn-pause-settings', 'click', () => { this.cb.playClick(); this.openSettings(); });
     on('btn-pause-controls', 'click', () => { this.cb.playClick(); this.openControls(); });
     on('btn-pause-quit', 'click', () => {
@@ -966,7 +1016,7 @@ export class UIManager {
   updateHUD({ player, racers, track, run, stage, position, modeStatus, fps, renderStats, cameraMode, raceElapsed, gapAheadSec, gapBehindSec, elimPct, wrongWay, cornerDir, nearRamp }) {
     if (!player) return;
     const kmh = Math.round(player.speed * 3.6);
-    const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    const set = (id, v) => { const e = document.getElementById(id); if (e && e.textContent !== String(v)) e.textContent = v; };
     set('hud-speed', kmh);
     const arc = document.getElementById('hud-speed-arc');
     if (arc) {
@@ -1100,8 +1150,8 @@ export class UIManager {
     }
 
     const perksEl = document.getElementById('hud-perks');
-    if (perksEl && perksEl.dataset.count !== String(run.perks.length)) {
-      perksEl.dataset.count = String(run.perks.length);
+    if (perksEl && perksEl.dataset.key !== run.perks.join()) {
+      perksEl.dataset.key = run.perks.join();
       perksEl.innerHTML = run.perks.map((id) => {
         const p = PERKS.find((x) => x.id === id);
         return p ? `<span class="perk-chip rarity-${p.rarity}" title="${p.desc}">${p.icon || ''} ${p.name}</span>` : '';
@@ -1378,7 +1428,11 @@ export class UIManager {
       rerollBtn.disabled = run.scrap < run.rerollCost;
     }
     const repBtn = document.getElementById('btn-pit-repair');
-    if (repBtn) repBtn.disabled = run.scrap < 35 || run.integrity >= run.maxIntegrity;
+    if (repBtn) {
+      const cost = Math.max(15, 35 - (getRunPerkMods(run).repairDiscount || 0));
+      repBtn.textContent = `REPAIR +30% (${cost} SCRAP)`;
+      repBtn.disabled = run.scrap < cost || run.integrity >= run.maxIntegrity;
+    }
 
     // 5.1 Tag set bonus progress pills
     const tagWrap = document.getElementById('pit-tag-bonuses');
@@ -1497,7 +1551,7 @@ export class UIManager {
   showEndScreen(run) {
     this._lastEndRun = run;
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-    set('end-title', run.victory ? (run.mode === 'free' ? 'RACE COMPLETE' : 'GAUNTLET CONQUERED!') : 'RUN TERMINATED');
+    set('end-title', endTitle(run));
     const car = getCarById(run.carId);
     const mutTxt = run.mutators?.length ? ` • ${run.mutators.length} Mutators` : '';
     set('end-subtitle', `${car.name} • Seed ${run.seed} • ${run.difficulty.toUpperCase()}${mutTxt}`);
@@ -1566,7 +1620,7 @@ export class UIManager {
 
     ctx.fillStyle = run.victory ? '#facc15' : '#fb7185';
     ctx.font = '900 42px system-ui, sans-serif';
-    ctx.fillText(run.victory ? 'GAUNTLET CONQUERED!' : 'RUN TERMINATED', 40, 108);
+    ctx.fillText(endTitle(run), 40, 108);
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '600 19px system-ui, sans-serif';

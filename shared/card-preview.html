@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pookie Shared Deck Preview — 52 Faces &amp; 3 Backs</title>
+  <style>
+    :root {
+      --bg: #0f2419;
+      --bg-deep: #091710;
+      --panel: rgba(10, 22, 16, 0.78);
+      --border: rgba(228, 193, 103, 0.28);
+      --gold: #e4c167;
+      --text: #f5f2ea;
+      --muted: #b8c2b9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 28px 48px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 50% 10%, #19442e 0%, var(--bg) 52%, var(--bg-deep) 100%);
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--gold);
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .toggle-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+
+    .toggle-btn:hover {
+      border-color: var(--gold);
+      transform: translateY(-1px);
+    }
+
+    .toggle-btn[aria-pressed="true"] {
+      background: rgba(228, 193, 103, 0.2);
+      border-color: var(--gold);
+      color: #fff6dc;
+    }
+
+    section {
+      margin-bottom: 30px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    .top-strip {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .top-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .backs-row {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .back-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .back-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .card-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 7% / 5%;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+      transition: transform 150ms ease, filter 150ms ease, outline 150ms ease;
+    }
+
+    .back-item .card-canvas {
+      width: 118px;
+    }
+
+    /* Quarter-card overlap & interactive state strip */
+    .overlap-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px 14px;
+      overflow-x: auto;
+    }
+
+    .overlap-row {
+      display: flex;
+      align-items: flex-end;
+      padding-top: 22px;
+      padding-left: 8px;
+      min-height: 185px;
+    }
+
+    .overlap-card {
+      position: relative;
+      width: 112px;
+      flex: 0 0 auto;
+      margin-left: -74px;
+      cursor: pointer;
+      transition: transform 150ms ease, filter 150ms ease;
+    }
+
+    .overlap-card:first-child {
+      margin-left: 0;
+    }
+
+    .overlap-card:hover {
+      transform: translateY(-16px);
+      z-index: 2;
+    }
+
+    .overlap-card.is-selected {
+      transform: translateY(-20px);
+    }
+
+    .overlap-card.is-selected .card-canvas {
+      outline: 3px solid #f2c94c;
+      outline-offset: -2px;
+      filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 10px rgba(242, 201, 76, 0.45));
+    }
+
+    .overlap-card.is-dimmed .card-canvas {
+      filter: brightness(0.55) saturate(0.75) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4));
+    }
+
+    .overlap-caption {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* 52-card suit rows */
+    .suit-section {
+      margin-bottom: 22px;
+    }
+
+    .suit-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #dfe6df;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(13, minmax(72px, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 1180px) {
+      .cards-grid {
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      }
+    }
+
+    .face-slot {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .face-slot:hover .card-canvas {
+      transform: translateY(-6px) scale(1.03);
+      filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.55));
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Pookie Shared Deck Preview</h1>
+      <p class="subtitle">All 52 procedural faces &amp; 3 themed backs from <code>shared/cards.js</code> (100% offline, zero images or web fonts).</p>
+    </div>
+    <div class="controls">
+      <button id="btn-trump" class="toggle-btn" type="button" aria-pressed="false">Trump Gold Edge: Off</button>
+      <button id="btn-fourcolor" class="toggle-btn" type="button" aria-pressed="false">4-Color Suits: Off</button>
+    </div>
+  </header>
+
+  <section class="top-strip">
+    <div>
+      <h2>3 Game Backs</h2>
+      <div id="backs-row" class="backs-row"></div>
+    </div>
+    <div>
+      <h2>Quarter-Card Corner &amp; State Check</h2>
+      <div class="overlap-box">
+        <div id="overlap-row" class="overlap-row"></div>
+        <div class="overlap-caption">
+          ~34% width exposed per card (including 10s, Spades vs Clubs, and Court cards). Hover lifts &middot; Click toggles Selected gold outline &middot; Last 2 dimmed as unplayable &middot; Spades shown with Trump edge when toggled.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>All 52 Card Faces</h2>
+    <div id="deck-container"></div>
+  </section>
+
+  <script src="./cards.js"></script>
+  <script>
+    (function () {
+      const C = window.PookieCards;
+      const state = {
+        isTrump: false,
+        fourColor: false,
+      };
+
+      const SUIT_TITLES = {
+        spades: 'Spades (\u2660)',
+        hearts: 'Hearts (\u2665)',
+        clubs: 'Clubs (\u2663)',
+        diamonds: 'Diamonds (\u2666)',
+      };
+
+      function renderBacks() {
+        const host = document.getElementById('backs-row');
+        host.innerHTML = '';
+        ['tiebreak', 'rage', 'bluff'].forEach((key) => {
+          const theme = C.BACK_THEMES[key];
+          const item = document.createElement('div');
+          item.className = 'back-item';
+          const canvas = C.createCardBackCanvas(key);
+          canvas.className = 'card-canvas';
+          const label = document.createElement('div');
+          label.className = 'back-label';
+          label.textContent = theme.name + ' (' + theme.monogram + ')';
+          item.appendChild(canvas);
+          item.appendChild(label);
+          host.appendChild(item);
+        });
+      }
+
+      function renderOverlapCheck() {
+        const host = document.getElementById('overlap-row');
+        host.innerHTML = '';
+        const sample = [
+          { rank: 10, suit: 'spades' },
+          { rank: 10, suit: 'clubs' },
+          { rank: 11, suit: 'spades' },
+          { rank: 12, suit: 'hearts' },
+          { rank: 13, suit: 'clubs' },
+          { rank: 14, suit: 'spades' },
+          { rank: 10, suit: 'diamonds' },
+          { rank: 9, suit: 'spades' },
+          { rank: 9, suit: 'clubs' },
+          { rank: 8, suit: 'hearts', dimmed: true },
+          { rank: 7, suit: 'diamonds', dimmed: true },
+        ];
+
+        sample.forEach((card, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'overlap-card' + (idx === 5 ? ' is-selected' : '') + (card.dimmed ? ' is-dimmed' : '');
+          const canvas = C.createCardFaceCanvas(card, {
+            fourColor: state.fourColor,
+            isTrump: state.isTrump && card.suit === 'spades',
+          });
+          canvas.className = 'card-canvas';
+          wrap.appendChild(canvas);
+          wrap.addEventListener('click', () => {
+            wrap.classList.toggle('is-selected');
+          });
+          host.appendChild(wrap);
+        });
+      }
+
+      function renderDeck() {
+        const host = document.getElementById('deck-container');
+        host.innerHTML = '';
+        C.SUITS.forEach((suit) => {
+          const sec = document.createElement('div');
+          sec.className = 'suit-section';
+
+          const heading = document.createElement('div');
+          heading.className = 'suit-header';
+          heading.textContent = SUIT_TITLES[suit];
+          sec.appendChild(heading);
+
+          const grid = document.createElement('div');
+          grid.className = 'cards-grid';
+
+          C.RANKS.forEach((rank) => {
+            const slot = document.createElement('div');
+            slot.className = 'face-slot';
+            const canvas = C.createCardFaceCanvas(
+              { rank, suit },
+              {
+                fourColor: state.fourColor,
+                isTrump: state.isTrump,
+              }
+            );
+            canvas.className = 'card-canvas';
+            slot.appendChild(canvas);
+            grid.appendChild(slot);
+          });
+
+          sec.appendChild(grid);
+          host.appendChild(sec);
+        });
+      }
+
+      const btnTrump = document.getElementById('btn-trump');
+      const btnFour = document.getElementById('btn-fourcolor');
+
+      btnTrump.addEventListener('click', () => {
+        state.isTrump = !state.isTrump;
+        btnTrump.setAttribute('aria-pressed', String(state.isTrump));
+        btnTrump.textContent = 'Trump Gold Edge: ' + (state.isTrump ? 'On' : 'Off');
+        renderOverlapCheck();
+        renderDeck();
+      });
+
+      btnFour.addEventListener('click', () => {
+        state.fourColor = !state.fourColor;
+        btnFour.setAttribute('aria-pressed', String(state.fourColor));
+        btnFour.textContent = '4-Color Suits: ' + (state.fourColor ? 'On' : 'Off');
+        renderOverlapCheck();
+        renderDeck();
+      });
+
+      renderBacks();
+      renderOverlapCheck();
+      renderDeck();
+    })();
+  </script>
+</body>
+</html>

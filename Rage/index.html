@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#1e0b0d" />
+    <title>Rage — Pookie 3D Table Games</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="canvas-root"></div>
+    <div class="room-vignette" aria-hidden="true"></div>
+
+    <!-- Entrance Curtain -->
+    <div id="enter-curtain" class="enter-curtain" aria-hidden="true">
+      <div class="curtain-card"><span>RG</span></div>
+    </div>
+
+    <!-- Trump Announcement Banner -->
+    <div id="trump-banner" class="trump-banner hidden" role="status" aria-live="assertive"></div>
+    <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="float-plus" class="float-plus hidden" aria-hidden="true">+1</div>
+
+    <!-- Top Felt-and-Brass HUD Bar: [Back | Rage]  [Trump | Lead | Round 1/10]  [Sort | Ledger | Menu] -->
+    <header class="top-bar">
+      <div class="hud-group brand-cluster">
+        <a href="../index.html" class="hud-link" title="Back to Pookie Hub">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Back</span>
+        </a>
+        <div class="brand-sep" aria-hidden="true"></div>
+        <h1 class="brand-title">Rage</h1>
+      </div>
+
+      <div class="hud-group status-cluster">
+        <div id="trump-pill" class="medallion-pill">
+          <span id="trump-glyph" class="medallion-glyph card-back-chip" aria-hidden="true">RG</span>
+          <div class="medallion-meta">
+            <span class="meta-label">Trump</span>
+            <span id="trump-value" class="meta-value">Choosing…</span>
+          </div>
+        </div>
+        <div class="pill-sep" aria-hidden="true"></div>
+        <div id="lead-pill" class="medallion-pill">
+          <div class="medallion-meta">
+            <span class="meta-label">Lead</span>
+            <span id="lead-value" class="meta-value">—</span>
+          </div>
+        </div>
+        <div class="pill-sep" aria-hidden="true"></div>
+        <div id="round-pill" class="medallion-pill">
+          <div class="medallion-meta">
+            <span id="match-label" class="meta-label">Match 1</span>
+            <span id="round-value" class="meta-value">Round 0/10</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="hud-group action-cluster" aria-label="Game controls">
+        <button id="btn-sort" class="hud-btn" type="button" title="Toggle hand sort (S)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 6h12M3 12h9M3 18h6M18 6v12m0 0l-3-3m3 3l3-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Sort</span>
+        </button>
+        <button id="btn-ledger" class="hud-btn" type="button" title="Open Score Ledger (L)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm4 4h8M8 13h8M8 17h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <span>Ledger</span>
+        </button>
+        <button id="btn-settings" class="hud-btn" type="button" title="Menu & Settings (Esc)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10l2.1 2.1M2 12h3m14 0h3M4.9 19.1L7 17m10-10l2.1-2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+          <span>Menu</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Mobile Portrait -> Landscape Fullscreen Gate -->
+    <div id="landscape-gate" class="landscape-gate" role="dialog" aria-modal="true" aria-labelledby="landscape-title">
+      <div class="landscape-card">
+        <svg class="rotate-icon" viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="18" y="10" width="28" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3" />
+          <circle cx="32" cy="47" r="2" fill="currentColor" />
+          <path d="M50 22a18 18 0 012 18m-4 2l4-2-1-4" fill="none" stroke="#e3be62" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <h2 id="landscape-title">Play in Horizontal Fullscreen</h2>
+        <p>Rotate your phone or tap below for the full 3D table view.</p>
+        <button id="btn-enter-landscape" class="primary-btn" type="button">Enter Fullscreen Landscape</button>
+        <button id="btn-dismiss-landscape" class="landscape-skip" type="button">Continue in portrait</button>
+      </div>
+    </div>
+
+    <!-- Top-Left Opponent (Seat 2) + Compact Mini Fan -->
+    <div class="ai-cluster ai-west">
+      <div id="seat-2" class="seat-badge">
+        <div class="speech-bubble hidden" id="bubble-2"></div>
+        <div class="seat-top">
+          <span id="pawn-2" class="seat-pawn">K</span>
+          <span id="name-2" class="seat-name">Kai</span>
+          <span id="role-2" class="role-chip hidden"></span>
+          <span class="thinking-dots hidden" id="think-2"><i></i><i></i><i></i></span>
+        </div>
+        <div class="target-chips" id="chips-2" aria-label="Target and tricks won"></div>
+        <div class="seat-stats">Target <strong id="target-2">3</strong> · Won <strong id="won-2">0</strong></div>
+      </div>
+      <div class="ai-fan-wrap" id="fan-wrap-2" aria-label="Opponent cards">
+        <div class="ai-mini-fan" id="fan-2"></div>
+        <span class="ai-card-count" id="count-2">0</span>
+      </div>
+    </div>
+
+    <!-- Top-Right Opponent (Seat 1) + Compact Mini Fan -->
+    <div class="ai-cluster ai-east">
+      <div class="ai-fan-wrap" id="fan-wrap-1" aria-label="Opponent cards">
+        <div class="ai-mini-fan" id="fan-1"></div>
+        <span class="ai-card-count" id="count-1">0</span>
+      </div>
+      <div id="seat-1" class="seat-badge">
+        <div class="speech-bubble hidden" id="bubble-1"></div>
+        <div class="seat-top">
+          <span id="pawn-1" class="seat-pawn">N</span>
+          <span id="name-1" class="seat-name">Nova</span>
+          <span id="role-1" class="role-chip hidden"></span>
+          <span class="thinking-dots hidden" id="think-1"><i></i><i></i><i></i></span>
+        </div>
+        <div class="target-chips" id="chips-1" aria-label="Target and tricks won"></div>
+        <div class="seat-stats">Target <strong id="target-1">2</strong> · Won <strong id="won-1">0</strong></div>
+      </div>
+    </div>
+
+    <!-- Center Non-Blocking Action Zone (Trump Picker & Exchange Panel) -->
+    <div id="trump-modal" class="center-overlay hidden" role="dialog" aria-labelledby="trump-pick-title">
+      <div class="trump-board">
+        <h2 id="trump-pick-title">Choose Trump Suit</h2>
+        <p class="trump-tip">Pick from your first 5 cards only. Your target will be <strong>5 rounds</strong>.</p>
+        <div id="trump-suit-grid" class="trump-suit-grid"></div>
+      </div>
+    </div>
+
+    <!-- On-Table Card Exchange Stage (zero pop-up modals; never covers hand) -->
+    <div id="table-exchange-stage" class="table-exchange-stage hidden" aria-live="polite">
+      <div id="ex-row" class="ex-table-row hidden"></div>
+      <div id="ex-reveal" class="ex-public-reveal hidden"></div>
+      <div id="ex-action-bar" class="ex-action-bar hidden"></div>
+    </div>
+
+    <!-- Bottom Dock: [You panel] + [Status line & My whole hand, all visible] -->
+    <section class="bottom-dock" aria-label="Your seat and hand">
+      <div id="seat-0" class="seat-badge seat-south">
+        <div class="seat-top">
+          <span class="seat-pawn pawn-you">Y</span>
+          <span class="seat-name">You</span>
+          <span id="role-0" class="role-chip hidden"></span>
+        </div>
+        <div class="target-chips" id="chips-0" aria-label="Your target and tricks won"></div>
+        <div class="seat-stats">Target <strong id="target-0">5</strong> · Won <strong id="won-0">0</strong></div>
+      </div>
+
+      <div class="hand-stage">
+        <div id="status-line" class="status-line" role="status">Choose difficulty to begin</div>
+        <div id="human-hand" class="human-hand" aria-label="Your cards"></div>
+      </div>
+    </section>
+
+    <!-- Score Ledger Drawer -->
+    <aside id="ledger-drawer" class="leather-drawer hidden" aria-label="Score Ledger">
+      <div class="drawer-header">
+        <h2>Score Ledger</h2>
+        <button id="btn-close-ledger" class="drawer-close" type="button" aria-label="Close ledger">✕</button>
+      </div>
+      <div class="paper-sheet">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>Target</th>
+              <th>Won</th>
+              <th>Last</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-tbody"></tbody>
+        </table>
+        <div id="sparkline-wrap" class="sparkline-wrap hidden">
+          <h3>Your Score Trend</h3>
+          <svg id="ledger-sparkline" viewBox="0 0 260 64" width="100%" height="64" aria-hidden="true"></svg>
+        </div>
+        <div id="ledger-exchanges" class="ledger-exchanges hidden">
+          <h3>Card Exchanges</h3>
+          <div id="ledger-exchanges-list" class="ledger-exchanges-list"></div>
+        </div>
+        <div id="ledger-history" class="ledger-history"></div>
+      </div>
+    </aside>
+
+    <!-- Rules Drawer -->
+    <aside id="rules-drawer" class="leather-drawer hidden" aria-label="Game Rules">
+      <div class="drawer-header">
+        <h2>How Rage Works</h2>
+        <button id="btn-close-rules" class="drawer-close" type="button" aria-label="Close rules">✕</button>
+      </div>
+      <div class="paper-sheet rules-sheet">
+        <div class="rule-step">
+          <strong>1. 30-Card Deck &amp; Anticlockwise Deal</strong>
+          <p>8 through Ace of all four suits plus <strong>7♠</strong> and <strong>7♦</strong> (30 cards). The player on the dealer's right gets 5 cards and picks Trump from those 5 only. The other two get 5 each, then everyone gets 5 more.</p>
+        </div>
+        <div class="rule-step">
+          <strong>2. Fixed 5 · 3 · 2 Targets</strong>
+          <p>Across 10 rounds: <strong>Trump</strong> targets <strong>5</strong>, <strong>Dealer</strong> targets <strong>3</strong>, and the third player targets <strong>2</strong>. Follow the led suit when able; if void in the led suit, you must play Trump if you hold it—only if void in both may you play any other card.</p>
+        </div>
+        <div class="rule-step">
+          <strong>3. Next-Game Public Card Exchanges</strong>
+          <p>Each round won above target earns one swap next game (after the full deal, before Round 1). The winner draws blind from a short player's shuffled hand and returns any card of their choice. All taken and given cards are shown face up in the center and logged in the Ledger (the rest of each hand stays hidden).</p>
+        </div>
+        <div class="rule-step">
+          <strong>4. TieBreak Scoring</strong>
+          <p>Meet your target for full target points plus <strong>+0.5</strong> per extra win. Fall short by even one round and your target turns negative.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Menu & Settings Modal (includes Top View, Sound, Rules, Fullscreen) -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="brass-modal">
+        <div class="drawer-header">
+          <h2 id="settings-title">Table Menu</h2>
+          <button id="btn-close-settings" class="drawer-close" type="button" aria-label="Resume game">✕</button>
+        </div>
+
+        <div class="menu-quick-actions">
+          <button id="btn-camera" class="menu-action-btn" type="button">
+            <span>Camera</span>
+            <strong id="cam-label">Top View</strong>
+          </button>
+          <button id="btn-rules" class="menu-action-btn" type="button">
+            <span>Guide</span>
+            <strong>Rules</strong>
+          </button>
+          <button id="btn-fullscreen" class="menu-action-btn" type="button">
+            <span>Display</span>
+            <strong>Fullscreen</strong>
+          </button>
+        </div>
+
+        <div class="settings-list">
+          <label class="toggle-row">
+            <span>Difficulty</span>
+            <select id="opt-difficulty" class="settings-select">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <label class="toggle-row">
+            <span>Table Players</span>
+            <select id="opt-lineup" class="settings-select">
+              <option value="random" selected>Random 2 (Locked this session)</option>
+              <option value="boss">K A L K I · Nova</option>
+              <option value="kalki_vex">K A L K I · Vex</option>
+              <option value="kalki_kai">K A L K I · Kai</option>
+              <option value="classic">Nova · Luna</option>
+              <option value="chaos">Kai · Vex</option>
+              <option value="tacticians">Nova · Vex</option>
+            </select>
+          </label>
+          <label class="toggle-row">
+            <span>Sound effects</span>
+            <input id="opt-sound" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Four-color deck (colorblind aid)</span>
+            <input id="opt-fourcolor" type="checkbox" />
+          </label>
+          <label class="toggle-row">
+            <span>Reduce motion</span>
+            <input id="opt-reduce-motion" type="checkbox" />
+          </label>
+          <label class="toggle-row">
+            <span>Mute opponent chatter</span>
+            <input id="opt-mute-chatter" type="checkbox" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <a href="../index.html" class="secondary-btn">Back to Pookie</a>
+          <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match End Summary Modal -->
+    <div id="summary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+      <div class="brass-modal summary-modal">
+        <h2 id="summary-title">Match 1 Complete</h2>
+        <div id="podium" class="podium"></div>
+        <div class="paper-sheet summary-sheet">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th>Target</th>
+                <th>Won</th>
+                <th>Diff</th>
+                <th>Score</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="summary-tbody"></tbody>
+          </table>
+        </div>
+        <div id="summary-exchange-preview" class="summary-exchange-preview"></div>
+        <div class="modal-actions">
+          <a href="../index.html" class="secondary-btn">Back to Pookie</a>
+          <button id="btn-next-match" class="primary-btn" type="button">Next Match (Rotate Dealer)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pre-Shuffle Difficulty Picker -->
+    <div id="start-difficulty-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="start-diff-title">
+      <div class="brass-modal start-diff-modal">
+        <h2 id="start-diff-title">Rage — Choose Difficulty</h2>
+        <p id="start-diff-opponents" class="start-diff-sub">Table</p>
+        <div id="start-diff-cards" class="start-diff-cards" role="group" aria-label="Select difficulty before dealing">
+          <button type="button" class="start-diff-card" data-diff="easy">
+            <div class="start-diff-head"><strong>Easy</strong></div>
+            <span>Relaxed table for learning the 5-3-2 targets and card swaps.</span>
+          </button>
+          <button type="button" class="start-diff-card" data-diff="medium">
+            <div class="start-diff-head"><strong>Medium</strong></div>
+            <span>Balanced opponents with smart trump calls and card returns.</span>
+          </button>
+          <button type="button" class="start-diff-card" data-diff="hard">
+            <div class="start-diff-head"><strong>Hard</strong></div>
+            <span>Full-strength opponents hunting extra wins to raid your hand.</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script defer src="./game.bundle.js"></script>
+  </body>
+</html>

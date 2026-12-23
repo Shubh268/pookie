@@ -5,6 +5,9 @@ import * as THREE from 'three';
 
 export const CAMERA_MODES = ['Chase', 'Close Chase', 'Bumper', 'Hood'];
 
+// Upright phones have a very narrow horizontal view; widen it so corners and rivals stay visible.
+const portraitFov = (cam) => (cam.aspect < 1 ? Math.min(18, (1 - cam.aspect) * 32) : 0);
+
 export class CameraController {
   constructor(camera) {
     this.camera = camera;
@@ -91,7 +94,7 @@ export class CameraController {
     this.initialized = true;
     this.camera.position.copy(pos);
     this.camera.lookAt(look);
-    this.camera.fov = 60 + 2 * ease;
+    this.camera.fov = 60 + 2 * ease + portraitFov(this.camera);
     this.camera.updateProjectionMatrix();
   }
 
@@ -212,7 +215,7 @@ export class CameraController {
     const rawTargetFov = this.fovEnabled
       ? (baseFov + Math.min(4.5, speedRatio * 4.0) + (player.nitroActive ? 2.5 : 0))
       : baseFov;
-    const targetFov = Math.min(78, rawTargetFov);
+    const targetFov = Math.min(78, rawTargetFov) + portraitFov(this.camera);
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
     this.camera.updateProjectionMatrix();
   }

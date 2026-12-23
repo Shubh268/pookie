@@ -1,321 +1,205 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#1a120d" />
-    <title>Pookie — Offline 3D Table Games Café</title>
-    <link rel="stylesheet" href="./style.css" />
-  </head>
-  <body>
-    <a class="skip-link" href="#shelf-section">Skip to the game shelf</a>
-
-    <!-- Skippable shuffle-in entrance (< 1.2s) -->
-    <div id="intro-overlay" class="intro-overlay" aria-hidden="true">
-      <div class="intro-stack">
-        <div class="intro-tile t1"><span>P</span></div>
-        <div class="intro-tile t2"><span>★</span></div>
-        <div class="intro-tile t3"><span>P</span></div>
-      </div>
-      <p class="intro-hint">Setting the café tables... (click or press any key to skip)</p>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pookie: offline game hub</title>
+<style>
+:root{--bg:#120d2b;--panel:#1e1745;--text:#f6f3ff;--mute:#b3acd6;--accent:#b28dff}
+:root[data-theme=light]{--bg:#eef0ff;--panel:#fff;--text:#1d1742;--mute:#5d5788}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3,.logo{font-family:Bahnschrift,"Trebuchet MS",sans-serif;line-height:1.1}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:var(--panel);border-radius:12px;padding:10px 16px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header,main{max-width:1280px;margin:auto;padding:16px 24px}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.logo{font-size:2rem;margin-right:auto}
+#search{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:8px 14px;width:min(320px,100%)}
+.stage{position:relative;height:min(70vh,620px);min-height:440px;border-radius:28px;overflow:hidden;background:radial-gradient(ellipse at 60% 75%,color-mix(in srgb,var(--accent) 35%,transparent),transparent 65%),var(--panel)}
+canvas{display:block;touch-action:pan-y;cursor:grab}
+.info{position:absolute;left:32px;bottom:32px;max-width:360px}
+.info h1{font-size:clamp(2rem,5vw,3.6rem)}
+.info p{color:var(--mute);margin:8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.play{background:var(--accent);color:#140d30;font-weight:700;padding:12px 32px}
+.arrows{position:absolute;right:20px;bottom:20px}
+nav{margin:24px 0}
+nav button[aria-pressed=true]{background:var(--accent);color:#140d30;font-weight:700}
+h2{margin:28px 0 12px}
+.grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.tile{background:var(--panel);border-radius:22px;overflow:hidden;border-bottom:5px solid var(--c);transition:transform .15s}
+.art{display:grid;place-items:center;height:130px;font-size:64px;background:radial-gradient(circle,color-mix(in srgb,var(--c) 60%,transparent),transparent 75%)}
+.body{padding:14px}.body p{color:var(--mute);font-size:.9rem;min-height:2.8em;margin:4px 0 10px}
+.body .play{background:var(--c);flex:1}
+#note,#empty{color:var(--mute);padding:8px 0}
+#toast{position:fixed;left:50%;bottom:24px;translate:-50%;background:var(--text);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(max-width:700px){.stage{height:auto}.info,.arrows{position:static;padding:16px;max-width:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Pookie</div>
+  <input id="search" type="search" placeholder="Search games (press /)" aria-label="Search games">
+  <button id="surprise">Surprise me</button>
+  <button id="theme">Light / dark</button>
+</header>
+<main>
+  <section class="stage">
+    <div id="scene" tabindex="0" aria-label="Game carousel. Drag or use arrow keys, Enter to play."></div>
+    <div class="info" aria-live="polite">
+      <h1 id="title"></h1><p id="desc"></p><p id="meta"></p>
+      <div class="row"><button class="play" id="play">Play</button><button id="fav">♡ Favourite</button></div>
     </div>
+    <div class="arrows row"><button id="prev" aria-label="Previous game">‹</button><button id="next" aria-label="Next game">›</button></div>
+  </section>
+  <p id="note"></p>
+  <nav class="row" id="worlds" aria-label="Game types"></nav>
+  <section id="recentWrap" hidden><h2>Jump back in</h2><div class="row" id="recent"></div></section>
+  <h2 id="heading">All games</h2>
+  <div class="grid" id="grid"></div>
+  <p id="empty" hidden>No games here yet. Pick another type or clear your search.</p>
+</main>
+<div id="toast" role="status"></div>
 
-    <!-- Part C: Exit sweep overlay -->
-    <div id="exit-sweep" class="exit-sweep" aria-hidden="true">
-      <div class="sweep-panel p1"></div>
-      <div class="sweep-panel p2"></div>
-      <div class="sweep-panel p3"></div>
-      <div class="sweep-panel p4"></div>
-    </div>
+<script src="./games.js"></script>
+<script src="./hub-three.min.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const W={racing:['Racing','#35d6f0','🏎️',/rac|airborne|driv/],cards:['Cards','#ff6b8b','🃏',/card|trick|bluff/],dice:['Dice','#ffbc42','🎲',/dice/],board:['Board','#72e08a','♟️',/board|tile|chess|ludo/],arcade:['Arcade','#b28dff','🕹️',/./]};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 
-    <!-- Confetti burst layer (5-click logo or Konami code) -->
-    <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+function find(){
+  for(const n of ['GAMES','POOKIE_GAMES','games','GAME_REGISTRY','gameRegistry','POOKIE','Pookie']){
+    try{const v=(0,eval)(`typeof ${n}!=="undefined"?${n}:0`),a=Array.isArray(v)?v:v&&v.games;if(a&&a.length)return a}catch{}
+  }
+  for(const k of Object.keys(window)){try{const a=window[k];if(Array.isArray(a)&&a[0]&&(a[0].title||a[0].name))return a}catch{}}
+}
+let raw=find();
+if(!raw){$('note').textContent='Could not read your game list from games.js, so these are sample entries without links.';
+  raw=[{title:'TieBreak',tags:['cards']},{title:'Bluff',tags:['cards']},{title:'Apex Airborne',tags:['racing']},{title:'Rage',tags:['cards']}];}
+const all=raw.map((g,i)=>{
+  const title=g.title||g.name||'Game '+(i+1),tags=[].concat(g.tags||[],g.category||[],g.genre||[]).join(' ');
+  const url=g.url||g.path||g.href||g.playUrl||g.playPath||g.entry||g.link||g.file||g.play;
+  let p=g.players||g.playerText||'';if(typeof p==='object')p=p.label||`${p.min}–${p.max} players`;
+  const world=Object.keys(W).find(k=>W[k][3].test((tags+' '+title).toLowerCase()));
+  return{id:g.id||g.slug||title,title,tags,world,url:typeof url==='string'?url:'',desc:g.description||g.desc||g.tagline||g.pitch||'',
+    meta:[p,g.time||g.duration].filter(x=>typeof x==='string'&&x).join(', '),soon:/soon|next|lock|plan/i.test(g.status||'')};
+}).filter(g=>!g.soon);
 
-    <!-- Accessible live announcements -->
-    <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+let filter='all',list=all,sel=0,shown,favs=load('pookie:favs',[]);
+const recent=()=>load('pookie:recent',[]).map(x=>x.id||x);
+function play(g){
+  if(!g)return;
+  if(!g.url){$('toast').textContent=`No link found for ${g.title}. Check games.js.`;$('toast').className='on';setTimeout(()=>$('toast').className='',2500);return}
+  save('pookie:recent',[g.id,...recent().filter(x=>x!==g.id)].slice(0,4));location.href=g.url;
+}
+const el=(tag,text,fn,cls)=>{const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;if(cls)e.className=cls;return e};
 
-    <div class="hub-shell">
-      <!-- 1. UNIVERSAL HEADER -->
-      <header class="site-header">
-        <div class="brand-group">
-          <button id="wordmark-btn" class="wordmark" type="button" aria-label="Pookie home logo">
-            <span class="letter">P</span><span class="letter">o</span><span class="letter">o</span
-            ><span class="letter">k</span><span class="letter">i</span><span class="letter">e</span>
-          </button>
-          <p id="brand-tagline" class="brand-tagline"></p>
-        </div>
+/* 3D carousel */
+let T=window.THREE,ren,scene,cam,ring,items=[],rot=0,goal=0,light;
+function model(g){
+  const root=new T.Group(),toy=new T.Group(),c=W[g.world][1];
+  const mat=col=>new T.MeshStandardMaterial({color:col,roughness:.45});
+  const add=(geo,col,x=0,y=0,z=0,to=toy)=>{const m=new T.Mesh(geo,mat(col));m.position.set(x,y,z);to.add(m);return m};
+  const box=(a,b,d,col,x,y,z)=>add(new T.BoxGeometry(a,b,d),col,x,y,z),ball=(r,col,x,y,z)=>add(new T.SphereGeometry(r,20,14),col,x,y,z);
+  const cyl=(a,b,h,col,x,y,z,to)=>add(new T.CylinderGeometry(a,b,h,40),col,x,y,z,to);
+  if(g.world==='cards')[-1,0,1].forEach(i=>{const m=box(.7,1.05,.04,i?'#fff8ec':c,i*.45,-Math.abs(i)*.1,-Math.abs(i)*.08);m.rotation.z=-i*.3});
+  else if(g.world==='racing'){box(1.5,.3,.75,c,0,0,0);box(.6,.3,.6,'#fff',-.15,.3,0);for(const x of[-.5,.5])for(const z of[-.42,.42])cyl(.22,.22,.14,'#222',x,-.15,z).rotation.x=Math.PI/2;toy.rotation.y=-.5}
+  else if(g.world==='dice'){box(.95,.95,.95,'#fff8ec');[[-.25,.25],[0,0],[.25,-.25]].forEach(([x,y])=>ball(.09,c,x,y,.48));toy.rotation.set(.4,.6,0)}
+  else if(g.world==='board'){for(let x=0;x<4;x++)for(let z=0;z<4;z++)box(.34,.12,.34,(x+z)%2?c:'#fff8ec',x*.34-.51,-.3,z*.34-.51);cyl(.07,.2,.5,c,0,0,0);ball(.17,c,0,.35,0)}
+  else{box(1.3,.35,.9,c,0,-.3,0);cyl(.07,.07,.7,'#ddd',-.25,.1,0);ball(.22,'#ff4d6d',-.25,.5,0);cyl(.14,.14,.12,'#ffbc42',.35,-.08,.1)}
+  toy.position.y=.75;root.add(toy);
+  cyl(.95,1.1,.25,'#2b2260',0,-.1,0,root);
+  add(new T.TorusGeometry(1,.035,8,60),c,0,.03,0,root).rotation.x=Math.PI/2;
+  root.userData.toy=toy;return root;
+}
+const step=()=>Math.PI*2/Math.max(list.length,1);
+function build(){
+  if(!ren)return;
+  ring.clear();const R=Math.max(3,list.length*.7);
+  items=list.map((g,i)=>{const m=model(g);m.userData.i=i;m.userData.R=R;ring.add(m);return m});
+  rot=goal=0;
+}
+function select(i){
+  if(!list.length)return;
+  sel=(i+list.length)%list.length;
+  const d=-sel*step()-goal;goal+=Math.atan2(Math.sin(d),Math.cos(d));info();
+}
+function info(){
+  const g=list[sel];shown=g;
+  $('title').textContent=g?g.title:'Nothing here yet';$('desc').textContent=g?g.desc:'';
+  $('meta').textContent=g?[W[g.world][0],g.meta].filter(Boolean).join(', '):'';
+  $('fav').textContent=g&&favs.includes(g.id)?'♥ Favourited':'♡ Favourite';
+  document.documentElement.style.setProperty('--accent',g?W[g.world][1]:'#b28dff');
+  if(light&&g)light.color.set(W[g.world][1]);
+}
+function init3d(){
+  const host=$('scene');
+  ren=new T.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));host.append(ren.domElement);
+  scene=new T.Scene();cam=new T.PerspectiveCamera(38,1,.1,100);ring=new T.Group();scene.add(ring,new T.HemisphereLight('#fff','#332866',.9));
+  const sun=new T.DirectionalLight('#fff',.6);sun.position.set(3,6,5);light=new T.PointLight('#fff',.8,12);light.position.set(0,3,2);scene.add(sun,light);
+  const pts=[];for(let i=0;i<900;i++)pts.push((Math.random()-.5)*30)
+  const stars=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(pts,3)),new T.PointsMaterial({size:.05,color:'#c9bfff'}));scene.add(stars);
+  const size=()=>{const w=host.clientWidth||host.parentNode.clientWidth,wide=w>700,h=wide?host.parentNode.clientHeight:320;
+    ren.setSize(w,h);cam.aspect=w/h;cam.position.set(0,3,wide?7.5:8.5);cam.lookAt(0,.4,0);
+    wide?cam.setViewOffset(w,h,-w*.17,0,w,h):cam.clearViewOffset();cam.updateProjectionMatrix()};
+  addEventListener('resize',size);size();
+  const ray=new T.Raycaster(),mouse=new T.Vector2(9,9),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const hit=e=>{const r=ren.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);
+    ray.setFromCamera(mouse,cam);let o=ray.intersectObjects(ring.children,true)[0]?.object;while(o&&o.userData.i===undefined)o=o.parent;return o?o.userData.i:-1};
+  let start=null,from=0,over=-1;const cv=ren.domElement;
+  cv.onpointerdown=e=>{start=e.clientX;from=goal;cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(start!==null)goal=from+(e.clientX-start)*.006;else{over=hit(e);cv.style.cursor=over<0?'grab':'pointer'}};
+  cv.onpointerup=e=>{if(start===null)return;const moved=Math.abs(e.clientX-start);start=null;
+    if(moved<6){goal=from;const i=hit(e);if(i===sel)play(list[i]);else if(i>=0)select(i)}else select(Math.round(-goal/step()))};
+  cv.onpointercancel=()=>{start=null;select(sel)};
+  ren.setAnimationLoop(t=>{
+    rot+=(goal-rot)*(calm?1:.09);
+    items.forEach((m,i)=>{const a=i*step()+rot,R=m.userData.R,toy=m.userData.toy;
+      m.position.set(Math.sin(a)*R,0,Math.cos(a)*R-R);
+      const s=i===sel?1.15:i===over?1:.8;m.scale.lerp(new T.Vector3(s,s,s),.12);
+      if(!calm){toy.position.y=.75+Math.sin(t/600+i)*.08;if(i===sel||i===over)toy.rotation.y+=.01}});
+    if(!calm)stars.rotation.y=t/40000;
+    ren.render(scene,cam);
+  });
+}
 
-        <nav class="header-actions" aria-label="Hub controls">
-          <button id="btn-profile" class="pill-btn profile-btn" type="button" title="Edit player name & pawn color">
-            <span id="profile-pawn" class="pawn-dot" aria-hidden="true">Y</span>
-            <span id="profile-name">Guest</span>
-          </button>
-
-          <button id="btn-sound" class="pill-btn" type="button" aria-pressed="false" title="Toggle café sound effects">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span id="sound-label">Sound: Off</span>
-          </button>
-
-          <button id="btn-theme" class="pill-btn" type="button" aria-pressed="false" title="Toggle Daylight Café / Late-Night Lounge">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span id="theme-label">Lounge</span>
-          </button>
-
-          <button id="btn-settings" class="pill-btn" type="button" title="Hub settings">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
-              <path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10l2.1 2.1M2 12h3m14 0h3M4.9 19.1L7 17m10-10l2.1-2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <span>Settings</span>
-          </button>
-        </nav>
-      </header>
-
-      <main>
-        <!-- 2. BRAND-LEVEL HERO (CSS/SVG Fallback in Phase 1; 3D Canvas mounts here in Phase 2) -->
-        <section class="hero" aria-labelledby="hero-heading">
-          <div class="hero-copy">
-            <span id="hero-kicker" class="hero-kicker"></span>
-            <h1 id="hero-heading" class="hero-title"></h1>
-            <p id="hero-sub" class="hero-sub"></p>
-
-            <div class="hero-ctas">
-              <a id="btn-pick-table" class="btn-primary" href="#shelf-section">Pick a table</a>
-              <button id="btn-surprise" class="btn-secondary" type="button">Surprise me</button>
-            </div>
-            <p id="surprise-note" class="surprise-note" aria-live="polite"></p>
-          </div>
-
-          <div id="hero-stage" class="hero-stage">
-            <!-- Phase 2 WebGL canvas mounts cleanly inside this container -->
-            <canvas id="hero-3d-canvas" class="hero-3d-canvas" aria-hidden="true"></canvas>
-
-            <!-- Phase 1 CSS/SVG Café Table Fallback (also used when 3D is Off or WebGL unavailable) -->
-            <div id="hero-fallback" class="hero-fallback">
-              <div class="cafe-lamp-glow" aria-hidden="true"></div>
-              <div class="cafe-table-art">
-                <svg class="cafe-svg" viewBox="0 0 360 230" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                  <defs>
-                    <radialGradient id="cafe-wood" cx="50%" cy="45%" r="58%">
-                      <stop offset="0%" stop-color="#6b4328"/>
-                      <stop offset="72%" stop-color="#3b2416"/>
-                      <stop offset="100%" stop-color="#21130b"/>
-                    </radialGradient>
-                    <radialGradient id="cafe-felt" cx="50%" cy="44%" r="54%">
-                      <stop offset="0%" stop-color="#1f7a54"/>
-                      <stop offset="100%" stop-color="#0b3624"/>
-                    </radialGradient>
-                  </defs>
-                  <ellipse cx="180" cy="130" rx="148" ry="82" fill="rgba(0,0,0,0.45)"/>
-                  <ellipse cx="180" cy="120" rx="144" ry="78" fill="url(#cafe-wood)" stroke="#c49a3a" stroke-opacity="0.45" stroke-width="2"/>
-                  <ellipse cx="180" cy="118" rx="122" ry="62" fill="url(#cafe-felt)"/>
-                  <ellipse cx="180" cy="118" rx="112" ry="54" fill="none" stroke="#e3be62" stroke-opacity="0.38" stroke-width="1.5" stroke-dasharray="6 6"/>
-                  <!-- Coffee cup -->
-                  <g transform="translate(76 96)">
-                    <circle cx="0" cy="4" r="15" fill="#eae0ce" stroke="#c49a3a" stroke-width="1.5"/>
-                    <circle cx="0" cy="2" r="11" fill="#fdfaf3"/>
-                    <circle cx="0" cy="2" r="8" fill="#4b2b18"/>
-                  </g>
-                  <!-- Center table props -->
-                  <g transform="translate(154 88) rotate(-10)">
-                    <rect width="34" height="48" rx="5" fill="#fdfaf3" stroke="#d3c8b4" stroke-width="1.5"/>
-                    <text x="17" y="29" text-anchor="middle" font-size="16" font-weight="900" fill="#181c28">♠</text>
-                  </g>
-                  <g transform="translate(174 84) rotate(8)">
-                    <rect width="34" height="48" rx="5" fill="#fdfaf3" stroke="#e3be62" stroke-width="2"/>
-                    <text x="17" y="29" text-anchor="middle" font-size="16" font-weight="900" fill="#c7283b">♥</text>
-                  </g>
-                  <!-- Scattered chips -->
-                  <circle cx="246" cy="138" r="10" fill="#c7283b" stroke="#fdfaf3" stroke-width="2" stroke-dasharray="4 3"/>
-                  <circle cx="262" cy="128" r="10" fill="#182b5c" stroke="#e3be62" stroke-width="2" stroke-dasharray="4 3"/>
-                </svg>
-
-                <!-- Interactive Café Service Bell -->
-                <button id="btn-bell" class="bell-btn" type="button" title="Ring the café service bell">
-                  <span class="bell-dome" aria-hidden="true">🔔</span>
-                  <span id="bell-label" class="bell-label">Ring for a table</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 3. CONTINUE / RECENTLY PLAYED (Hidden until pookie:recent has items) -->
-        <section id="recent-section" class="shelf-block hidden" aria-labelledby="recent-heading">
-          <div class="section-head">
-            <h2 id="recent-heading">Continue Playing</h2>
-            <p>Jump straight back to your last table.</p>
-          </div>
-          <div id="recent-row" class="recent-row"></div>
-        </section>
-
-        <!-- 4. GAME LIBRARY ("THE SHELF") -->
-        <section id="shelf-section" class="shelf-block" aria-labelledby="shelf-heading">
-          <div class="section-head">
-            <div>
-              <h2 id="shelf-heading">The Shelf</h2>
-              <p id="shelf-count-note" class="shelf-sub"></p>
-            </div>
-          </div>
-
-          <!-- Instant Client-Side Controls -->
-          <div id="shelf-controls" class="shelf-controls">
-            <div class="search-wrap">
-              <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
-                <path d="M20 20l-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              </svg>
-              <input
-                id="search-input"
-                type="search"
-                placeholder="Search games or tags... (press /)"
-                aria-label="Search games"
-              />
-            </div>
-
-            <div class="filter-selects">
-              <label class="select-wrap">
-                <span class="sr-only">Filter by player count</span>
-                <select id="filter-players">
-                  <option value="all">Any players</option>
-                  <option value="1-2">1–2 players</option>
-                  <option value="3-4">3–4 players</option>
-                  <option value="5+">5+ players</option>
-                  <option value="favs">Favorites ♥</option>
-                </select>
-              </label>
-
-              <label class="select-wrap">
-                <span class="sr-only">Sort games</span>
-                <select id="sort-select">
-                  <option value="featured">Sort: Featured</option>
-                  <option value="newest">Sort: Newest</option>
-                  <option value="az">Sort: A–Z</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
-          <!-- Dynamically Generated Tag Chips -->
-          <div id="tag-chips" class="tag-chips" role="group" aria-label="Filter by tag"></div>
-
-          <!-- Adaptive Game Grid -->
-          <div id="game-grid" class="game-grid" role="list"></div>
-
-          <!-- Incremental Reveal Button (for 24+ games) -->
-          <div id="load-more-wrap" class="load-more-wrap hidden">
-            <button id="btn-load-more" class="btn-secondary" type="button">Show more tables</button>
-          </div>
-
-          <!-- Playful Empty State -->
-          <div id="empty-state" class="empty-state hidden">
-            <p class="empty-title">No tables match that order.</p>
-            <p class="empty-sub">Try clearing a filter or searching for another tag.</p>
-            <button id="btn-clear-filters" class="btn-secondary" type="button">Clear all filters</button>
-          </div>
-        </section>
-      </main>
-
-      <!-- 5. UNIVERSAL FOOTER -->
-      <footer class="site-footer">
-        <p id="footer-rule" class="footer-rule"></p>
-        <div class="footer-meta">
-          <span>All assets run locally with zero external dependencies.</span>
-          <span class="sep">·</span>
-          <span>Pookie Hub v2.0</span>
-          <span class="sep">·</span>
-          <a href="./README.md" class="footer-link">How to add a game</a>
-        </div>
-      </footer>
-    </div>
-
-    <!-- GAME DETAIL DRAWER (Side Drawer on Desktop / Bottom Sheet on Mobile) -->
-    <div id="detail-backdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-      <aside id="detail-drawer" class="detail-drawer">
-        <div class="drawer-top">
-          <span id="detail-status" class="status-ribbon"></span>
-          <button id="btn-close-detail" class="close-btn" type="button" aria-label="Close game details">✕</button>
-        </div>
-
-        <div class="drawer-scroll">
-          <div id="detail-art" class="detail-art"></div>
-          <h2 id="detail-title" class="detail-title"></h2>
-          <p id="detail-desc" class="detail-desc"></p>
-          <div id="detail-chips" class="detail-chips"></div>
-          <div id="detail-stats" class="detail-stats hidden"></div>
-
-          <div id="detail-how" class="detail-how">
-            <h3>How to Play</h3>
-            <div id="detail-steps" class="detail-steps"></div>
-          </div>
-        </div>
-
-        <div class="drawer-footer">
-          <button id="detail-fav-btn" class="pill-btn" type="button" aria-pressed="false">♡ Favorite</button>
-          <a id="detail-rules-link" class="pill-btn hidden" href="#">Full Rules</a>
-          <a id="detail-play-btn" class="btn-primary detail-play" href="#">Play Now</a>
-        </div>
-      </aside>
-    </div>
-
-    <!-- PLAYER PROFILE MODAL -->
-    <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profile-title">
-      <div class="cafe-modal">
-        <div class="drawer-top">
-          <h2 id="profile-title">Your Café Seat</h2>
-          <button id="btn-close-profile" class="close-btn" type="button" aria-label="Close profile">✕</button>
-        </div>
-        <p class="modal-sub">Saved locally under <code>pookie:profile</code> so future games can greet you.</p>
-        <label class="field-label">
-          <span>Display name</span>
-          <input id="input-player-name" type="text" maxlength="18" placeholder="Guest" />
-        </label>
-        <div class="field-label">
-          <span>Pawn color</span>
-          <div id="pawn-swatches" class="pawn-swatches" role="radiogroup" aria-label="Choose pawn color"></div>
-        </div>
-        <div class="modal-actions">
-          <button id="btn-save-profile" class="btn-primary" type="button">Save Seat</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- SETTINGS MODAL -->
-    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <div class="cafe-modal">
-        <div class="drawer-top">
-          <h2 id="settings-title">Café Settings</h2>
-          <button id="btn-close-settings" class="close-btn" type="button" aria-label="Close settings">✕</button>
-        </div>
-        <div class="settings-list">
-          <label class="toggle-row">
-            <span>Reduce motion</span>
-            <input id="opt-reduce-motion" type="checkbox" />
-          </label>
-          <label class="toggle-row">
-            <span>3D Hero quality</span>
-            <select id="opt-3d-quality">
-              <option value="auto">Auto</option>
-              <option value="high">High</option>
-              <option value="off">Off (CSS/SVG)</option>
-            </select>
-          </label>
-        </div>
-        <div class="modal-actions">
-          <button id="btn-done-settings" class="btn-primary" type="button">Done</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Classic scripts only (no type="module") so file:// double-click always works -->
-    <script defer src="./games.js"></script>
-    <script defer src="./main.js"></script>
-  </body>
+function render(){
+  const q=$('search').value.trim().toLowerCase();
+  list=all.filter(g=>(filter==='all'||(filter==='fav'?favs.includes(g.id):g.world===filter))&&(g.title+' '+g.tags+' '+g.desc).toLowerCase().includes(q));
+  $('worlds').replaceChildren(...['all',...Object.keys(W).filter(k=>all.some(g=>g.world===k)),'fav'].map(k=>{
+    const b=el('button',k==='all'?'All games':k==='fav'?'♥ Favourites':W[k][2]+' '+W[k][0],()=>{filter=k;render()});b.setAttribute('aria-pressed',k===filter);return b}));
+  $('grid').replaceChildren(...list.map(g=>{
+    const t=el('article','',null,'tile'),b=el('div','',null,'body'),r=el('div','',null,'row');t.style.setProperty('--c',W[g.world][1]);
+    r.append(el('button','Play',()=>play(g),'play'),el('button','Show in 3D',()=>{select(list.indexOf(g));scrollTo(0,0)}));
+    b.append(el('h3',g.title),el('p',g.desc||g.meta),r);t.append(el('div',W[g.world][2],null,'art'),b);
+    t.onpointermove=e=>{const x=t.getBoundingClientRect();t.style.transform=`perspective(700px) rotateY(${((e.clientX-x.left)/x.width-.5)*10}deg) rotateX(${(.5-(e.clientY-x.top)/x.height)*10}deg)`};
+    t.onpointerleave=()=>t.style.transform='';return t}));
+  $('empty').hidden=list.length>0;$('heading').textContent=filter==='all'?'All games':filter==='fav'?'Favourites':W[filter][0]+' games';
+  sel=0;build();info();
+}
+const rec=recent().map(id=>all.find(g=>g.id===id)).filter(Boolean);
+$('recentWrap').hidden=!rec.length;$('recent').append(...rec.map(g=>el('button',W[g.world][2]+' '+g.title,()=>play(g))));
+try{init3d()}catch(e){ren=null;$('scene').hidden=true}
+render();
+$('play').onclick=()=>play(shown);
+$('prev').onclick=()=>select(sel-1);$('next').onclick=()=>select(sel+1);
+$('surprise').onclick=()=>{if(!list.length)return;scrollTo(0,0);select(Math.floor(Math.random()*list.length));goal-=Math.PI*2};
+$('fav').onclick=()=>{if(!shown)return;const id=shown.id;favs=favs.includes(id)?favs.filter(x=>x!==id):[...favs,id];save('pookie:favs',favs);info()};
+$('search').oninput=render;
+$('scene').onkeydown=e=>{if(e.key==='ArrowLeft')select(sel-1);if(e.key==='ArrowRight')select(sel+1);if(e.key==='Enter')play(shown)};
+addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==$('search')){e.preventDefault();$('search').focus()}});
+const theme=v=>document.documentElement.dataset.theme=v;
+theme(load('pookie:hubtheme','dark'));
+$('theme').onclick=()=>{const v=document.documentElement.dataset.theme==='light'?'dark':'light';theme(v);save('pookie:hubtheme',v)};
+})();
+</script>
+</body>
 </html>

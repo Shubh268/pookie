@@ -126,7 +126,7 @@ export function stepRacerPhysics(racer, input, track, perkMods, dt, events, opts
       : Math.max(0, Math.min(track.length - 0.1, racer.s + stepWreck));
     racer.totalDist += stepWreck;
     if (isClosed) {
-      if (prevWreckS > track.length * 0.75 && racer.s < track.length * 0.25 && racer.totalDist > track.length * 0.4) {
+      if (prevWreckS > track.length * 0.75 && racer.s < track.length * 0.25 && racer.totalDist > track.length * (racer.lap - 0.6)) {
         racer.lap += 1;
         if (events) events.push({ type: 'lap_complete', racer, lap: racer.lap });
       }
@@ -355,7 +355,8 @@ export function stepRacerPhysics(racer, input, track, perkMods, dt, events, opts
   }
   racer.totalDist += dsTotal;
   if (closed) {
-    if (prevS > track.length * 0.85 && racer.s < track.length * 0.15 && racer.totalDist > track.length * 0.5) {
+    // totalDist guard stops a car shunted back over the line from being credited the same lap twice
+    if (prevS > track.length * 0.85 && racer.s < track.length * 0.15 && racer.totalDist > track.length * (racer.lap - 0.5)) {
       racer.lap += 1;
       if (events) events.push({ type: 'lap_complete', racer, lap: racer.lap });
     }

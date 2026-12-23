@@ -1,6 +1,7 @@
 // Tier 8: Unified Input Controller — Keyboard (with Remapping & Conflict Detection),
 // Full Gamepad API (Race + Menu Nav + Rumble), Touch buttons, Tilt Steering with Calibration,
 // Dynamic Active Device Prompts, Auto-Accelerate & Steering Assist.
+import { IS_TOUCH } from './device.js';
 
 export const DEFAULT_KEY_BINDINGS = {
   accel: 'KeyW',
@@ -17,12 +18,12 @@ export const DEFAULT_KEY_BINDINGS = {
 export class InputController {
   constructor() {
     this.keys = new Set();
-    this.touch = { left: false, right: false, drift: false, nitro: false };
+    this.touch = { left: false, right: false, drift: false, nitro: false, brake: false, gas: false };
     this.tiltEnabled = false;
     this.tiltValue = 0;
     this.tiltRawGamma = 0;
     this.tiltZero = 0;
-    this.isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    this.isTouchDevice = IS_TOUCH;
     this.autoAccel = this.isTouchDevice;
     this.steerAssist = this.isTouchDevice;
     this.activeDevice = this.isTouchDevice ? 'touch' : 'keyboard';
@@ -73,10 +74,7 @@ export class InputController {
 
     const clearHeld = () => {
       this.keys.clear();
-      this.touch.left = false;
-      this.touch.right = false;
-      this.touch.drift = false;
-      this.touch.nitro = false;
+      this.clearTouch();
     };
     window.addEventListener('blur', clearHeld);
     document.addEventListener('visibilitychange', () => {
@@ -84,11 +82,54 @@ export class InputController {
     });
 
     window.addEventListener('deviceorientation', (e) => {
-      if (e.gamma == null) return;
-      this.tiltRawGamma = e.gamma;
+      if (e.gamma == null || e.beta == null) return;
+      // The "steering wheel" axis depends on how the screen is rotated (gamma is wrong in landscape).
+      const angle = ((window.screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
+      const roll = angle === 90 ? e.beta : angle === 270 ? -e.beta : angle === 180 ? -e.gamma : e.gamma;
+      this.tiltRawGamma = roll;
       if (!this.tiltEnabled) return;
-      this.tiltValue = Math.max(-1, Math.min(1, (e.gamma - this.tiltZero) / 26));
+      this.tiltValue = Math.max(-1, Math.min(1, (roll - this.tiltZero) / 26));
     });
+  }
+
+  requestTiltPermission() {
+    // iOS only delivers orientation events after an explicit permission prompt.
+    try { window.DeviceOrientationEvent?.requestPermission?.()?.catch(() => {}); } catch { /* unsupported */ }
+  }
+
+  clearTouch() {
+    for (const k of Object.keys(this.touch)) this.touch[k] = false;
+    this._steerPointers?.clear();
+    document.querySelectorAll('.touch-btn.active').forEach((b) => b.classList.remove('active'));
+  }
+
+  // Left/right pad: a thumb can slide from one arrow to the other without lifting.
+  bindSteerPad(leftEl, rightEl) {
+    if (!leftEl || !rightEl) return;
+    const pad = leftEl.parentElement;
+    const pointers = this._steerPointers = new Map();
+    const sideOf = (x) => (x < (leftEl.getBoundingClientRect().right + rightEl.getBoundingClientRect().left) * 0.5 ? 'left' : 'right');
+    const apply = () => {
+      const sides = [...pointers.values()];
+      this.touch.left = sides.includes('left');
+      this.touch.right = sides.includes('right');
+      leftEl.classList.toggle('active', this.touch.left);
+      rightEl.classList.toggle('active', this.touch.right);
+    };
+    pad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this._setActiveDevice('touch');
+      pointers.set(e.pointerId, sideOf(e.clientX));
+      apply();
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, sideOf(e.clientX));
+      apply();
+    });
+    const up = (e) => { if (pointers.delete(e.pointerId)) apply(); };
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
 
   _setActiveDevice(dev) {
@@ -212,6 +253,8 @@ export class InputController {
     if (this.touch.left) steer -= 1;
     if (this.touch.right) steer += 1;
     if (this.touch.drift) drift = true;
+    if (this.touch.gas) throttle = 1;
+    if (this.touch.brake) brake = 1;
     if (this.tiltEnabled && Math.abs(this.tiltValue) > 0.06) {
       steer = this.tiltValue;
     }

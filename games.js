@@ -186,6 +186,57 @@ window.POOKIE_GAMES = [
       },
     ],
   },
+  {
+    id: 'rage',
+    title: 'Rage',
+    tagline: '30 cards, 5-3-2 targets, and next-match card steals.',
+    description:
+      'Three-player 3-2-5 trick-taking card game with a 30-card deck (8–A plus 7♠ & 7♦). Call Trump from your first 5 cards, chase your fixed target, and raid the hands of anyone who falls short next match.',
+    href: './Rage/index.html',
+    status: 'playable',
+    isNew: true,
+    added: '2026-12-23',
+    tags: ['cards', 'trick-taking', '3-player', 'strategy'],
+    players: { min: 3, max: 3 },
+    humanVsAI: '1 Human vs 2 AI',
+    minutes: { min: 6, max: 12 },
+    difficulty: 2,
+    accent: '#9c2b23',
+    prop: 'card-fan',
+    art: `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rage 3-player crimson card back and 7 of spades">
+      <defs>
+        <radialGradient id="rg-felt" cx="50%" cy="45%" r="60%">
+          <stop offset="0%" stop-color="#1f7a54"/>
+          <stop offset="100%" stop-color="#0b3624"/>
+        </radialGradient>
+      </defs>
+      <rect width="240" height="150" rx="12" fill="url(#rg-felt)"/>
+      <circle cx="120" cy="76" r="56" fill="none" stroke="#e3be62" stroke-opacity="0.38" stroke-width="2" stroke-dasharray="6 5"/>
+      <g transform="translate(74 36) rotate(-14)">
+        <rect width="54" height="76" rx="7" fill="#4c0d14" stroke="#e3be62" stroke-width="2.5"/>
+        <text x="27" y="45" text-anchor="middle" font-size="18" font-weight="900" fill="#e3be62" font-family="Segoe UI,sans-serif">RG</text>
+      </g>
+      <g transform="translate(114 30) rotate(10)">
+        <rect width="54" height="76" rx="7" fill="#fdfaf3" stroke="#e3be62" stroke-width="2.5"/>
+        <text x="10" y="20" font-size="14" font-weight="900" fill="#181c28" font-family="Segoe UI,sans-serif">7♠</text>
+        <text x="27" y="52" text-anchor="middle" font-size="28" fill="#181c28">♠</text>
+      </g>
+    </svg>`,
+    howToPlay: [
+      {
+        title: 'Call Trump on 5 cards',
+        text: '30 cards (8–A of all suits plus 7♠ & 7♦). Anticlockwise from the dealer, the first player inspects their first 5 cards to pick Trump before the rest are dealt.',
+      },
+      {
+        title: 'Hit your 5 · 3 · 2 target',
+        text: 'Trump Maker targets 5 rounds, Dealer targets 3, and the third seat targets 2 across 10 tricks.',
+      },
+      {
+        title: 'Raid hands next match',
+        text: 'Whoever wins extra rounds steals that many random cards from short players next match and hands back cards of their choice. Same scoring ledger as TieBreak.',
+      },
+    ],
+  },
 
   /* ========================================================================
      SAMPLE COMING-SOON ENTRIES (Safe to delete anytime to test 1-game mode!)
