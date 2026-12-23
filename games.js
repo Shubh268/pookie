@@ -130,6 +130,62 @@ window.POOKIE_GAMES = [
       },
     ],
   },
+  {
+    id: 'apex-airborne',
+    title: 'Apex Airborne',
+    tagline: 'Big stunts, 3-level nitro, and a 10-world roguelike gauntlet.',
+    description:
+      'Asphalt 8-inspired 3D arcade racing roguelike with 15 procedural cars, 10 themed worlds (including low-gravity Moon Rim), 9 AI rivals (the 7 Bluff rivals + Zara & Nyx), whole-turn barrel rolls, knockdowns, and Pit Stop perk drafts.',
+    href: './ApexAirborne/index.html',
+    status: 'playable',
+    isNew: true,
+    added: '2026-12-19',
+    tags: ['racing', 'roguelike', 'arcade', '3d'],
+    players: { min: 1, max: 10 },
+    humanVsAI: '1 Human vs 0–9 AI',
+    minutes: { min: 8, max: 20 },
+    difficulty: 2,
+    accent: '#0284c7',
+    prop: 'game-box',
+    art: `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Apex Airborne neon racing track and nitro car">
+      <defs>
+        <linearGradient id="aa-sky" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#050816"/>
+          <stop offset="55%" stop-color="#1e1b4b"/>
+          <stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+      </defs>
+      <rect width="240" height="150" rx="12" fill="url(#aa-sky)"/>
+      <circle cx="120" cy="56" r="28" fill="#f43f5e" opacity="0.85"/>
+      <rect x="88" y="54" width="64" height="3" fill="#1e1b4b"/>
+      <rect x="88" y="62" width="64" height="4" fill="#1e1b4b"/>
+      <polygon points="84,82 156,82 224,150 16,150" fill="#111622"/>
+      <line x1="84" y1="82" x2="16" y2="150" stroke="#00f5ff" stroke-width="3"/>
+      <line x1="156" y1="82" x2="224" y2="150" stroke="#f43f5e" stroke-width="3"/>
+      <line x1="120" y1="84" x2="120" y2="148" stroke="#facc15" stroke-width="2" stroke-dasharray="8 7"/>
+      <g transform="translate(94 94)">
+        <polygon points="8,14 44,14 52,26 0,26" fill="#00f5ff"/>
+        <rect x="14" y="6" width="24" height="10" rx="3" fill="#090d16"/>
+        <rect x="6" y="21" width="40" height="3" fill="#ff1e42"/>
+        <polygon points="14,26 20,26 17,40" fill="#facc15"/>
+        <polygon points="32,26 38,26 35,40" fill="#facc15"/>
+      </g>
+    </svg>`,
+    howToPlay: [
+      {
+        title: 'Chase ramps & stunts',
+        text: 'Hit curved ramps for whole-turn barrel rolls, drift into flat-spin ramps, and stick clean landings for speed bursts and Nitro.',
+      },
+      {
+        title: '3-Level & Perfect Nitro',
+        text: 'Tap Space/N to step through Nitro Lv 1–3, or tap inside the sweeping gold zone for a supercharged Perfect Nitro surge.',
+      },
+      {
+        title: 'Survive the Pit Stop gauntlet',
+        text: 'Protect your chassis Integrity across 5 or 10 shuffled worlds, spend Scrap on repairs, and draft 1 of 3 perk cards after every race.',
+      },
+    ],
+  },
 
   /* ========================================================================
      SAMPLE COMING-SOON ENTRIES (Safe to delete anytime to test 1-game mode!)

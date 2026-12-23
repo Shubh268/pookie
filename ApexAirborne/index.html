@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX AIRBORNE — Arcade Racing Roguelike</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <canvas id="speed-canvas"></canvas>
+
+  <!-- 2.6 SCREEN FADE & LOADING OVERLAY -->
+  <div id="screen-fade" class="screen-fade"></div>
+  <section id="screen-loading" class="screen loading-screen hidden">
+    <div class="loading-box">
+      <div class="loading-eyebrow">PREPARING GRID</div>
+      <h2 id="loading-map-name" class="loading-title">NEON SPRAWL</h2>
+      <div id="loading-meta" class="loading-meta">CLASSIC RACE • 2 LAPS</div>
+      <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+      <p id="loading-tip" class="loading-tip">TIP: Tap Nitro again when the needle crosses the gold zone for Perfect Nitro.</p>
+    </div>
+  </section>
+
+  <!-- 2.1 MAIN MENU (over live attract mode) -->
+  <section id="screen-main" class="screen">
+    <div class="menu-scrim"></div>
+    <div class="menu-hero-wrap">
+      <h1 class="hero-title">APEX AIRBORNE</h1>
+      <p class="hero-sub">Arcade Stunt Racing Roguelike • 15 Cars • 10 Worlds • Zero Saves</p>
+      <div class="menu-actions">
+        <button id="btn-start-standard" class="btn btn-primary">GAUNTLET RUN (10 RACES)</button>
+        <button id="btn-start-quick" class="btn">QUICK RUN (5 RACES)</button>
+        <button id="btn-start-free" class="btn">FREE RACE</button>
+        <button id="btn-main-howto" class="btn">HOW TO PLAY</button>
+        <button id="btn-main-settings" class="btn">SETTINGS</button>
+      </div>
+    </div>
+    <footer class="menu-footer">
+      <span id="build-stamp" class="build-stamp">v1.8.0 • 2026-12-20</span>
+      <span class="footer-sep">•</span>
+      <span>WASD/Arrows Steer • Shift Drift • Space Nitro • Esc Pause</span>
+      <span class="footer-sep">•</span>
+      <a class="hub-link" href="../Parent/index.html">← Pookie Hub</a>
+    </footer>
+  </section>
+
+  <!-- 2.3 & 2.4 RUN SETUP + 3D STUDIO SHOWROOM -->
+  <section id="screen-setup" class="screen hidden">
+    <div class="setup-top">
+      <button id="btn-setup-back" class="btn">← BACK</button>
+      <h2 id="setup-title" style="margin:0; letter-spacing:0.1em;">GAUNTLET RUN</h2>
+      <div class="setup-hint-pill">Drag Car to Rotate • ◀/▶ Switch • Esc Back</div>
+    </div>
+
+    <div class="setup-body">
+      <div class="panel car-panel">
+        <div class="car-nav">
+          <button id="btn-car-prev" class="btn" style="padding:6px 12px;">◀</button>
+          <div id="car-name" class="car-title">Vanta GT</div>
+          <button id="btn-car-next" class="btn" style="padding:6px 12px;">▶</button>
+        </div>
+        <div class="car-meta-row">
+          <span id="car-style" class="car-class-badge">Grand Tourer</span>
+          <span id="car-count-pill" class="car-count-pill">1 / 15</span>
+        </div>
+        <div class="car-trait-box">
+          <span id="car-trait-icon" class="car-trait-icon">⚖</span>
+          <span id="car-trait" class="car-trait">Balanced &amp; rock-steady</span>
+        </div>
+        <div id="car-stats"></div>
+
+        <!-- 2.3 LIVERY PICKER -->
+        <div class="livery-section">
+          <div class="livery-head">PAINT &amp; LIVERY</div>
+          <div id="livery-colors" class="livery-swatches"></div>
+          <div id="livery-stripes" class="livery-stripes"></div>
+        </div>
+      </div>
+
+      <div class="panel opts-panel">
+        <div class="opt-row" id="setup-track-row"><label>Track</label><div id="setup-track-grid" class="map-card-grid"></div></div>
+        <!-- 2.4 FREE RACE MAP GRID & OPTIONS -->
+        <div id="setup-free-block" class="hidden">
+          <div class="opt-row">
+            <label>Select Track</label>
+            <div id="free-map-grid" class="map-card-grid"></div>
+          </div>
+          <div class="free-opts-row">
+            <div class="opt-row">
+              <label>Race Type</label>
+              <select id="setup-free-mode">
+                <option value="classic" selected>Classic Race</option>
+                <option value="knockdown">Knockdown</option>
+                <option value="elimination">Elimination</option>
+                <option value="gatedrift">Gate Drift</option>
+              </select>
+            </div>
+            <div class="opt-row">
+              <label>Laps</label>
+              <select id="setup-free-laps">
+                <option value="1">1 Lap</option>
+                <option value="2" selected>2 Laps</option>
+                <option value="3">3 Laps</option>
+              </select>
+            </div>
+            <div class="opt-row">
+              <label>Time / Weather</label>
+              <select id="setup-free-weather">
+                <option value="default" selected>Map Default</option>
+                <option value="clear">Clear Day</option>
+                <option value="night">Night</option>
+                <option value="rain">Rain</option>
+                <option value="fog">Fog</option>
+                <option value="sandstorm">Sandstorm</option>
+                <option value="snow">Snow</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="opt-row">
+          <label>Difficulty</label>
+          <select id="setup-difficulty">
+            <option value="rookie">Rookie</option>
+            <option value="pro" selected>Pro</option>
+            <option value="legend">Legend</option>
+          </select>
+          <div id="setup-diff-desc" class="opt-desc">Balanced AI pace (96%), normal wreck rate &amp; 1.0× Scrap.</div>
+        </div>
+
+        <div class="opt-row">
+          <label>Opponents: <b id="setup-rivals-val" style="color:var(--cyan);">9</b></label>
+          <input id="setup-rivals" type="range" min="1" max="9" value="9" />
+          <div id="setup-rival-cards" class="rival-cards-strip"></div>
+        </div>
+
+        <div class="opt-row">
+          <label>Run Seed</label>
+          <div class="seed-row">
+            <input id="setup-seed" type="text" maxlength="12" placeholder="Random Seed" />
+            <button id="btn-seed-random" class="btn btn-sm" title="Generate random seed">Random</button>
+            <button id="btn-seed-daily" class="btn btn-sm" title="Today's daily challenge seed">Daily</button>
+            <button id="btn-seed-copy" class="btn btn-sm" title="Copy seed">Copy</button>
+          </div>
+        </div>
+
+        <!-- 2.3 RUN MUTATORS (Gauntlet & Quick Run) -->
+        <div id="setup-mutators-block" class="opt-row">
+          <label>Run Mutators <span id="setup-mutator-bonus" class="mutator-bonus-tag">+0% SCRAP</span></label>
+          <div id="setup-mutators" class="mutator-grid"></div>
+        </div>
+
+        <button id="btn-launch-run" class="btn btn-primary">IGNITE RUN ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.3 STARTER PERK DRAFT MODAL (before Race 1 in Gauntlet/Quick Run) -->
+  <section id="modal-starter-draft" class="screen modal-overlay hidden">
+    <div class="modal-box draft-modal">
+      <div class="draft-eyebrow">PRE-RACE STARTER DRAFT • PRESS 1 / 2 / 3 OR CLICK</div>
+      <h2 style="margin:2px 0 6px; color:var(--gold); letter-spacing:0.08em;">CHOOSE YOUR OPENING PERK</h2>
+      <p id="draft-subtitle" style="margin:0 0 14px; font-size:0.84rem; color:var(--muted);"></p>
+      <div id="draft-cards" class="pit-cards"></div>
+      <div style="margin-top:14px;">
+        <button id="btn-draft-cancel" class="btn" style="padding:8px 18px; font-size:0.82rem;">← BACK TO SHOWROOM</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2.5 HOW TO PLAY 5-PAGE OVERLAY -->
+  <section id="modal-howto" class="screen modal-overlay hidden">
+    <div class="modal-box howto-modal">
+      <div class="modal-head">
+        <h2 style="margin:0; letter-spacing:0.1em; color:var(--cyan);">HOW TO PLAY</h2>
+        <button id="btn-howto-close" class="btn" style="padding:6px 12px;">✕</button>
+      </div>
+      <div id="howto-page-body" class="howto-body"></div>
+      <div class="howto-dots" id="howto-dots"></div>
+      <div class="modal-foot">
+        <button id="btn-howto-prev" class="btn" style="padding:8px 16px;">◀ PREV</button>
+        <span id="howto-counter" style="font-size:0.82rem; color:var(--muted); align-self:center;">1 / 5</span>
+        <button id="btn-howto-next" class="btn btn-primary" style="padding:8px 16px;">NEXT ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3.2 UNIFIED IN-RACE HUD -->
+  <section id="screen-hud" class="screen hidden">
+    <div id="hud-nameplates" class="hud-nameplates"></div>
+
+    <div class="hud-top">
+      <div class="hud-card hud-rank-card">
+        <div class="hud-pos-row">
+          <div id="hud-pos" class="hud-pos-val">1/10</div>
+          <span id="hud-pos-delta" class="hud-pos-delta hidden">+1</span>
+        </div>
+        <div class="hud-lap-row">
+          <span id="hud-lap" class="hud-lap-val">LAP 1/2</span>
+          <span id="hud-race-time" class="hud-race-time">00:00.0</span>
+        </div>
+        <div id="hud-gaps" class="hud-gaps"></div>
+        <div class="integrity-wrap">
+          <div class="integrity-head"><span>INTEGRITY</span><span id="hud-integrity-val">100%</span></div>
+          <div class="integrity-bar"><div id="hud-integrity-fill"></div></div>
+        </div>
+        <div id="hud-perks"></div>
+      </div>
+
+      <div class="hud-card hud-center-card">
+        <div id="hud-mode-tag" class="hud-mode-tag">LOADING TRACK...</div>
+        <div id="hud-mode-status" class="hud-mode-status"></div>
+        <div id="hud-elim-bar-wrap" class="hud-elim-bar-wrap hidden">
+          <div id="hud-elim-bar-fill" class="hud-elim-bar-fill"></div>
+        </div>
+        <div id="hud-scrap" style="font-size:0.75rem; color:var(--gold); margin-top:2px;">SCRAP 0</div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-hud-cam" class="hud-btn">CAM: <span id="hud-cam-label">Chase</span></button>
+        <button id="btn-hud-pause" class="hud-btn">PAUSE</button>
+      </div>
+    </div>
+
+    <!-- 3.1 Skippable Grid Flyover Map Title Card -->
+    <div id="hud-flyover-card" class="hud-flyover-card hidden">
+      <canvas id="flyover-map-canvas" width="116" height="84"></canvas>
+      <div class="flyover-info">
+        <div id="flyover-mode" class="flyover-eyebrow">CLASSIC RACE</div>
+        <div id="flyover-title" class="flyover-title">NEON SPRAWL</div>
+        <div id="flyover-sub" class="flyover-sub">Cyberpunk Megacity • 2 Laps</div>
+        <div class="flyover-skip">PRESS ANY KEY TO SKIP</div>
+      </div>
+    </div>
+
+    <!-- 3.3 Position & Takedown Toasts -->
+    <div id="hud-toasts" class="hud-toasts"></div>
+
+    <!-- 3.2 Wrong-Way Warning & Upcoming Sharp Corner Indicator -->
+    <div id="hud-wrong-way" class="hud-wrong-way hidden">⚠ WRONG WAY ⚠</div>
+    <div id="hud-corner-ind" class="hud-corner-ind hidden">◀ SHARP LEFT</div>
+    <div id="hud-ramp-hint" class="hud-ramp-hint hidden"></div>
+
+    <!-- 3.6 Highlight Replay Badge -->
+    <div id="hud-replay-badge" class="hud-replay-badge hidden">★ HIGHLIGHT REPLAY — PRESS SPACE OR CLICK TO SKIP</div>
+
+    <div id="hud-countdown" class="hidden">3</div>
+    <div id="hud-you-marker" class="hidden">YOU ▼</div>
+    <div id="hud-hint" class="hud-hint hidden">
+      <span id="hud-hint-text"></span>
+      <button id="btn-hud-hint-dismiss" class="hud-hint-close" title="Dismiss">✕</button>
+    </div>
+    <div id="hud-popups"></div>
+
+    <div class="hud-bottom">
+      <canvas id="hud-minimap" width="192" height="192"></canvas>
+
+      <div id="hud-nitro-wrap" data-level="0">
+        <div id="hud-combo-wrap" class="hud-combo-wrap hidden">
+          <svg class="combo-ring-svg" viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3.5"/>
+            <circle id="hud-combo-ring" cx="18" cy="18" r="15" fill="none" stroke="var(--gold)" stroke-width="3.5" stroke-dasharray="94.25" stroke-dashoffset="0" transform="rotate(-90 18 18)"/>
+          </svg>
+          <span id="hud-combo">COMBO x2</span>
+        </div>
+        <div id="hud-drift-gauge" class="hud-drift-gauge hidden">
+          <span id="hud-drift-deg">DRIFT 0°</span>
+          <span class="hud-drift-bar"><i id="hud-drift-fill"></i></span>
+        </div>
+        <div class="perfect-track">
+          <div id="perfect-zone"></div>
+          <div id="perfect-needle"></div>
+        </div>
+        <div class="nitro-segments">
+          <div class="nitro-seg"><div id="nitro-seg-1"></div></div>
+          <div class="nitro-seg"><div id="nitro-seg-2"></div></div>
+          <div class="nitro-seg"><div id="nitro-seg-3"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-card speedo">
+        <svg class="speed-gauge" viewBox="0 0 120 76" aria-hidden="true">
+          <path d="M 14 66 A 48 48 0 1 1 106 66" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="8" stroke-linecap="round"/>
+          <path id="hud-speed-redline" d="M 14 66 A 48 48 0 1 1 106 66" fill="none" stroke="rgba(255,45,112,0.42)" stroke-width="8" stroke-linecap="round" stroke-dasharray="60 220" stroke-dashoffset="-160"/>
+          <path id="hud-speed-arc" d="M 14 66 A 48 48 0 1 1 106 66" fill="none" stroke="var(--cyan)" stroke-width="8" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="220"/>
+        </svg>
+        <div id="hud-speed">0</div>
+        <div class="speed-unit">KM/H</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PHOTO MODE BADGE -->
+  <div id="photo-badge" class="hidden">PHOTO MODE — Drag/WASD Orbit • Scroll Zoom • Press P or Esc to Exit</div>
+  <div id="photo-controls" class="photo-controls hidden">
+    <label class="photo-ctrl">DOF <input id="photo-dof" type="range" min="0" max="100" value="0"></label>
+    <label class="photo-ctrl">FILTER
+      <select id="photo-filter">
+        <option value="0">None</option>
+        <option value="1">Vivid</option>
+        <option value="2">Noir</option>
+        <option value="3">Warm Sunset</option>
+        <option value="4">Cyber</option>
+      </select>
+    </label>
+    <button id="btn-photo-hide" class="btn btn-sm">HIDE UI (H)</button>
+    <button id="btn-photo-save" class="btn btn-primary btn-sm">SAVE PNG</button>
+    <button id="btn-photo-exit" class="btn btn-sm">EXIT</button>
+  </div>
+  <div id="density-overlay" class="density-overlay hidden"></div>
+  <div id="carsheet-overlay" class="carsheet-overlay hidden"></div>
+  <div id="mobile-landscape-hint" class="mobile-landscape-hint">↻ ROTATE DEVICE TO LANDSCAPE FOR BEST RACING VIEW</div>
+  <div id="error-overlay" class="error-overlay hidden">
+    <div class="modal-box" style="max-width:540px;">
+      <h2 style="margin:0 0 8px; color:#f43f5e; letter-spacing:0.1em;">RUNTIME ERROR</h2>
+      <p id="error-summary" style="margin:0 0 10px; font-size:0.86rem; color:#e2e8f0;"></p>
+      <pre id="error-stack" class="error-stack"></pre>
+      <div id="error-build-stamp" class="pause-build-stamp" style="margin:8px 0 12px;"></div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-error-copy" class="btn btn-primary">COPY ERROR REPORT</button>
+        <button id="btn-error-menu" class="btn">RETURN TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOUCH CONTROLS -->
+  <div id="touch-controls" class="hidden">
+    <div class="touch-cluster">
+      <button id="touch-left" class="touch-btn">◀</button>
+      <button id="touch-right" class="touch-btn">▶</button>
+    </div>
+    <div class="touch-cluster">
+      <button id="touch-drift" class="touch-btn">DRIFT</button>
+      <button id="touch-nitro" class="touch-btn nitro">NITRO</button>
+    </div>
+  </div>
+
+  <!-- F3 / F4 DEBUG OVERLAY -->
+  <div id="hud-debug" class="hidden"></div>
+
+  <!-- BENCHMARK PROGRESS BANNER & RESULTS MODAL (B4) -->
+  <div id="bench-progress" class="hidden">BENCHMARK RUNNING...</div>
+  <section id="screen-bench" class="screen hidden">
+    <div class="modal-box bench-modal">
+      <h2 style="margin:0 0 6px; color:var(--cyan);">BENCHMARK RESULTS</h2>
+      <p id="bench-summary" style="color:var(--muted); margin:0 0 10px; font-size:0.82rem;"></p>
+      <div class="bench-table-wrap">
+        <table id="bench-table">
+          <thead>
+            <tr>
+              <th>Map</th><th>Quality</th><th>Avg FPS</th><th>1% Low</th><th>p95 ms</th><th>Calls</th><th>Tris</th><th>Tex</th><th>Heap MB</th>
+            </tr>
+          </thead>
+          <tbody id="bench-tbody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+        <button id="btn-bench-copy" class="btn btn-primary" style="padding:8px 16px;">COPY RESULTS (TSV)</button>
+        <button id="btn-bench-close" class="btn" style="padding:8px 16px;">CLOSE</button>
+      </div>
+      <textarea id="bench-tsv" class="hidden" readonly rows="4" style="width:100%; margin-top:8px; background:#020617; color:#e2e8f0; border:1px solid var(--border); font-family:monospace; font-size:0.72rem;"></textarea>
+    </div>
+  </section>
+
+  <!-- PAUSE OVERLAY (1.3: compact, zero-scroll at 1280x720) -->
+  <section id="screen-pause" class="screen hidden">
+    <div class="modal-box pause-box">
+      <h2 style="margin:0 0 14px; letter-spacing:0.12em; color:var(--cyan);">PAUSED</h2>
+      <div class="menu-actions" style="width:100%;">
+        <button id="btn-pause-resume" class="btn btn-primary">RESUME</button>
+        <button id="btn-pause-restart" class="btn hidden">RESTART RACE</button>
+        <button id="btn-pause-photo" class="btn">PHOTO MODE (P)</button>
+        <button id="btn-pause-fullscreen" class="btn">FULLSCREEN (F11)</button>
+        <button id="btn-pause-settings" class="btn">SETTINGS</button>
+        <button id="btn-pause-controls" class="btn">CONTROLS</button>
+        <button id="btn-pause-quit" class="btn btn-danger">ABANDON RUN</button>
+      </div>
+      <div id="pause-build-stamp" class="pause-build-stamp"></div>
+      <div id="pause-abandon-confirm" class="confirm-box hidden">
+        <p style="margin:0 0 10px; font-size:0.86rem; color:#fda4af;">Abandon this run? Unsaved run progress will be lost.</p>
+        <div style="display:flex; gap:10px; justify-content:center;">
+          <button id="btn-abandon-yes" class="btn btn-danger" style="padding:8px 16px;">YES, ABANDON</button>
+          <button id="btn-abandon-no" class="btn" style="padding:8px 16px;">CANCEL</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- UNIFIED TABBED SETTINGS MODAL (shared by Main Menu & Pause) -->
+  <section id="modal-settings" class="screen modal-overlay hidden">
+    <div class="modal-box settings-modal">
+      <div class="modal-head">
+        <h2 style="margin:0; letter-spacing:0.1em; color:var(--cyan);">SETTINGS</h2>
+        <button id="btn-settings-close" class="btn" style="padding:6px 12px;">✕</button>
+      </div>
+      <div class="settings-tabs">
+        <button class="settings-tab active" data-tab="graphics">Graphics</button>
+        <button class="settings-tab" data-tab="audio">Audio</button>
+        <button class="settings-tab" data-tab="controls">Controls</button>
+        <button class="settings-tab" data-tab="accessibility">Accessibility</button>
+      </div>
+      <div class="settings-pane" data-pane="graphics">
+        <div class="opt-row"><label>Quality Preset</label>
+          <select id="opt-quality"><option value="high" selected>High</option><option value="med">Medium</option><option value="low">Low</option></select>
+        </div>
+        <div class="opt-row"><label>Bloom / Glow</label>
+          <select id="opt-glow"><option value="off">Off</option><option value="low" selected>Low</option><option value="med">Medium</option><option value="high">High</option></select>
+        </div>
+        <div class="opt-row"><label>Post FX</label>
+          <select id="opt-postfx"><option value="clean" selected>Clean</option><option value="cinematic">Cinematic</option></select>
+        </div>
+        <div class="opt-row"><label>Motion Blur</label>
+          <select id="opt-motionblur"><option value="off" selected>Off</option><option value="subtle">Subtle</option></select>
+        </div>
+        <div class="opt-row"><label>Film Grain: <b id="opt-grain-val">0%</b></label>
+          <input id="opt-grain" type="range" min="0" max="3" step="0.5" value="0" />
+        </div>
+        <div class="pause-toggles">
+          <label><input id="opt-ao" type="checkbox" checked /> Half-Res AO</label>
+          <label><input id="opt-aa" type="checkbox" checked /> Anti-Aliasing</label>
+        </div>
+      </div>
+      <div class="settings-pane hidden" data-pane="audio">
+        <div class="opt-row"><label>Master Volume: <b id="opt-volume-val">65%</b></label>
+          <input id="opt-volume" type="range" min="0" max="1" step="0.05" value="0.65" />
+        </div>
+        <div class="opt-row"><label>SFX Volume: <b id="opt-sfx-val">80%</b></label>
+          <input id="opt-sfx" type="range" min="0" max="1" step="0.05" value="0.80" />
+        </div>
+        <div class="opt-row"><label>Music Volume: <b id="opt-music-val">55%</b></label>
+          <input id="opt-music" type="range" min="0" max="1" step="0.05" value="0.55" />
+        </div>
+        <div class="opt-row"><label>Engine Volume: <b id="opt-engine-val">70%</b></label>
+          <input id="opt-engine" type="range" min="0" max="1" step="0.05" value="0.70" />
+        </div>
+        <div class="pause-toggles">
+          <label><input id="opt-mute" type="checkbox" /> Mute All Audio</label>
+        </div>
+      </div>
+      <div class="settings-pane hidden" data-pane="controls">
+        <div class="pause-toggles" style="flex-direction:column; align-items:flex-start; gap:8px; margin-bottom:10px;">
+          <label><input id="opt-autoaccel" type="checkbox" /> Auto-Accelerate</label>
+          <label><input id="opt-assist" type="checkbox" /> Steering Assist</label>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <label><input id="opt-tilt" type="checkbox" /> Tilt Steering (Mobile)</label>
+            <button id="btn-calibrate-tilt" class="btn btn-sm" type="button">CALIBRATE TILT</button>
+          </div>
+        </div>
+        <div class="remap-head">
+          <span>KEY BINDINGS (CLICK TO REMAP)</span>
+          <button id="btn-remap-reset" class="btn btn-sm" type="button">RESET KEYS</button>
+        </div>
+        <div id="controls-remap-list" class="remap-list"></div>
+      </div>
+      <div class="settings-pane hidden" data-pane="accessibility">
+        <div class="opt-row"><label>Camera Shake: <b id="opt-shake-val">100%</b></label>
+          <input id="opt-shake" type="range" min="0" max="100" step="5" value="100" />
+        </div>
+        <div class="opt-row"><label>Flash Intensity: <b id="opt-flash-val">100%</b></label>
+          <input id="opt-flash" type="range" min="0" max="100" step="5" value="100" />
+        </div>
+        <div class="opt-row"><label>HUD Scale: <b id="opt-hudscale-val">100%</b></label>
+          <input id="opt-hudscale" type="range" min="85" max="125" step="5" value="100" />
+        </div>
+        <div class="opt-row"><label>Colorblind Palette</label>
+          <select id="opt-colorblind">
+            <option value="none" selected>Default</option>
+            <option value="deuteranopia">Deuteranopia</option>
+            <option value="protanopia">Protanopia</option>
+            <option value="tritanopia">Tritanopia</option>
+          </select>
+        </div>
+        <div class="pause-toggles" style="flex-direction:column; align-items:flex-start; gap:8px;">
+          <label><input id="opt-fov" type="checkbox" checked /> Dynamic Speed FOV</label>
+          <label><input id="opt-reduce-motion" type="checkbox" /> Reduce Motion</label>
+          <label><input id="opt-high-contrast" type="checkbox" /> High-Contrast HUD</label>
+          <label><input id="opt-autopause" type="checkbox" checked /> Auto-Pause on Tab Blur</label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-settings-reset" class="btn" style="padding:8px 14px; font-size:0.82rem;">RESET DEFAULTS</button>
+        <button id="btn-settings-done" class="btn btn-primary" style="padding:8px 18px; font-size:0.86rem;">DONE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTROLS QUICK REFERENCE MODAL -->
+  <section id="modal-controls" class="screen modal-overlay hidden">
+    <div class="modal-box" style="max-width:460px;">
+      <div class="modal-head">
+        <h2 style="margin:0; letter-spacing:0.1em; color:var(--cyan);">CONTROLS</h2>
+        <button id="btn-controls-close" class="btn" style="padding:6px 12px;">✕</button>
+      </div>
+      <div class="controls-list">
+        <div><span>Steer</span><b>A / D or ◀ / ▶</b></div>
+        <div><span>Accelerate / Brake</span><b>W / S or ▲ / ▼</b></div>
+        <div><span>Drift (charge Nitro)</span><b>Shift / Z / S</b></div>
+        <div><span>Nitro / Perfect Nitro</span><b>Space or N</b></div>
+        <div><span>Switch Camera</span><b>C</b></div>
+        <div><span>Photo Mode</span><b>P</b></div>
+        <div><span>Pause / Back</span><b>Esc</b></div>
+        <div><span>Telemetry Overlay</span><b>F3</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3.4 RACE RESULTS (over slow finish orbit cam + confetti + scrap count-up) -->
+  <section id="screen-results" class="screen hidden">
+    <canvas id="results-confetti" class="results-confetti"></canvas>
+    <div class="modal-box results-modal">
+      <h2 id="res-title" style="margin:0; font-size:2rem; color:var(--cyan);">1ST PLACE!</h2>
+      <p id="res-subtitle" style="color:var(--muted); margin:4px 0 10px;"></p>
+      <div id="res-scrap" class="res-scrap-total">+0 SCRAP</div>
+      <div id="res-scrap-breakdown" class="res-scrap-breakdown"></div>
+      <div id="res-stats" class="stats-grid"></div>
+      <button id="btn-results-next" class="btn btn-primary" style="min-width:220px;">ENTER PIT STOP</button>
+    </div>
+  </section>
+
+  <!-- 2.7 PIT STOP (3D Garage Turntable Backdrop) -->
+  <section id="screen-pitstop" class="screen hidden">
+    <div class="pit-shell">
+      <div class="pit-top-row">
+        <div class="pit-header-block">
+          <h2 style="margin:0; color:var(--gold); letter-spacing:0.08em;">PIT STOP — PICK 1 PERK <span class="key-hint-inline">[1 / 2 / 3]</span></h2>
+          <div class="pit-stats-bar">
+            <span id="pit-scrap" style="font-weight:800; color:var(--gold);"></span>
+            <span id="pit-integrity" style="font-weight:800; color:var(--green);"></span>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+            <button id="btn-pit-repair" class="btn" style="padding:8px 14px; font-size:0.82rem;">REPAIR +30% (35 SCRAP)</button>
+            <button id="btn-pit-reroll" class="btn" style="padding:8px 14px; font-size:0.82rem;">REROLL PERKS (25 SCRAP)</button>
+          </div>
+        </div>
+        <div id="pit-next-card" class="pit-next-card">
+          <canvas id="pit-next-map" width="148" height="104"></canvas>
+          <div class="pit-next-info">
+            <div class="pit-next-eyebrow">NEXT RACE</div>
+            <div id="pit-next-title" class="pit-next-title"></div>
+            <div id="pit-next-meta" class="pit-next-meta"></div>
+            <div id="pit-next-race" class="pit-next-sub"></div>
+          </div>
+        </div>
+      </div>
+      <div id="pit-tag-bonuses" class="pit-tag-bonuses"></div>
+      <div id="pit-event-banner" class="pit-event-banner hidden"></div>
+      <div id="pit-shop-row" class="pit-shop-row"></div>
+      <div id="pit-cards" class="pit-cards"></div>
+    </div>
+  </section>
+
+  <!-- 2.8 RUN SUMMARY END SCREEN -->
+  <section id="screen-end" class="screen hidden">
+    <div class="modal-box end-modal">
+      <h2 id="end-title" style="margin:0; font-size:2rem; color:var(--cyan);">RUN COMPLETE</h2>
+      <p id="end-subtitle" style="color:var(--muted); margin:6px 0 10px;"></p>
+      <div class="run-code-box">
+        <span id="end-run-code"></span>
+        <button id="btn-copy-code" class="btn btn-sm">COPY RUN CODE</button>
+        <button id="btn-copy-seed" class="btn btn-sm">COPY SEED</button>
+      </div>
+      <div id="end-totals" class="stats-grid"></div>
+      <div id="end-perks-strip" class="end-perks-strip"></div>
+      <div id="end-history" class="end-history"></div>
+      <div class="end-actions">
+        <button id="btn-end-retry" class="btn btn-primary">RETRY SAME SEED</button>
+        <button id="btn-end-new" class="btn">NEW RUN</button>
+        <button id="btn-end-save-png" class="btn">SAVE SUMMARY CARD (PNG)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Classic bundle so file:/// double-click AND GitHub Pages both work without CORS blocks -->
+  <script src="sounds.js"></script>
+  <script defer src="./game.bundle.js"></script>
+</body>
+</html>
