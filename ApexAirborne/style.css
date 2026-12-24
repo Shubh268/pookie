@@ -1802,3 +1802,10 @@ body.is-touch .hud-nameplates { z-index: -1; }
   body.is-touch #screen-hud .hud-center-card { position: fixed; top: max(8px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: 38vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   body.is-touch .hud-center-card .hud-mode-tag { overflow: hidden; text-overflow: ellipsis; }
 }
+
+body.is-touch.tilt-active #touch-left, body.is-touch.tilt-active #touch-right { visibility: hidden; pointer-events: none; }
+body:not(.is-touch) .tilt-sens, body:not(.is-touch) #opt-tiltsens { display: none; }
+#opt-tiltsens { width: 100%; }
+#sys-toast { position: fixed; z-index: 60; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: 90vw; padding: 7px 14px; border-radius: 999px; background: rgba(5, 8, 20, 0.92); border: 1px solid var(--cyan); color: #e2e8f0; font-size: 0.74rem; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+#sys-toast.show { opacity: 1; }
+body[data-state="racing"] #sys-toast { bottom: auto; top: 37%; }

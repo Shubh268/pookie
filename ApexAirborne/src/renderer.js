@@ -395,7 +395,7 @@ export class GameRenderer {
   _applyPassStates() {
     if (this.aoPass) {
       // Run 8-tap full-res AO only on high quality so medium stays smooth at 60 FPS
-      this.aoPass.enabled = (this.quality === 'high') && this.aoEnabled;
+      this.aoPass.enabled = (this.quality === 'high') && this.aoEnabled && !IS_PHONE;
     }
     if (this.bloomPass) {
       const mult = GLOW_SCALES[this.glowSetting] ?? 0.65;
@@ -405,7 +405,8 @@ export class GameRenderer {
       this.bloomPass.threshold = this.mapBloom.threshold;
     }
     if (this.fxaaPass) {
-      this.fxaaPass.enabled = this.aaEnabled;
+      // FXAA on top of MSAA only smears detail on phone screens.
+      this.fxaaPass.enabled = this.aaEnabled && !IS_PHONE;
     }
     if (this.gradePass) {
       this.gradePass.uniforms.uGrayscale.value = this.grayscaleMode ? 1.0 : 0.0;
@@ -492,7 +493,7 @@ export class GameRenderer {
     if (!this.scene) return;
     // Max anisotropic filtering: crisp road and ground at grazing angles (capped on Low to save bandwidth)
     const max = this.renderer.capabilities.getMaxAnisotropy();
-    const aniso = this.quality === 'low' ? Math.min(4, max) : max;
+    const aniso = this.quality === 'low' ? Math.min(IS_PHONE ? 8 : 4, max) : max;
     this.scene.traverse((o) => {
       for (const m of [].concat(o.material || [])) {
         for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) {
@@ -544,11 +545,12 @@ export class GameRenderer {
     this.renderer.shadowMap.enabled = (level !== 'low');
     if (level === 'low') this._disposeComposer();
     else if (!this.composer && this.scene) { this._buildComposer(); this._applyAnisotropy(); }
-    const s = level === 'high' ? 2 : 0;
+    // Phones use MSAA on Medium too (cheap on tile GPUs, sharper than a post-process edge blur).
+    const s = level === 'high' || (IS_PHONE && level === 'med') ? 2 : 0;
     for (const rt of [this.composer?.renderTarget1, this.composer?.renderTarget2]) {
       if (rt && rt.samples !== s) { rt.samples = s; rt.dispose(); }
     }
-    this.autoScale = level === 'low' ? (IS_PHONE ? 1.0 : 0.80) : level === 'med' ? 0.95 : 1.0;
+    this.autoScale = IS_PHONE ? 1.0 : level === 'low' ? 0.80 : level === 'med' ? 0.95 : 1.0;
     this.slowTimeAcc = 0;
     this.fastTimeAcc = 0;
     this._applyPassStates();
@@ -558,8 +560,10 @@ export class GameRenderer {
   resize() {
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(240, window.innerHeight);
-    const maxDpr = this.quality === 'low' ? 1.0 : this.quality === 'med' ? 1.25 : 1.5;
-    const floor = this.quality === 'low' ? 0.65 : 0.70;
+    // Phone screens are 2.5-3x dense, so desktop caps look soft there.
+    const caps = IS_PHONE ? { low: 1.25, med: 1.6, high: 2.0 } : { low: 1.0, med: 1.25, high: 1.5 };
+    const maxDpr = caps[this.quality] || 1.5;
+    const floor = IS_PHONE ? 0.8 : this.quality === 'low' ? 0.65 : 0.70;
     const clampedScale = Math.max(floor, Math.min(1.0, this.autoScale));
     const dpr = Math.max(floor, Math.min(window.devicePixelRatio || 1, maxDpr) * clampedScale);
     this.renderer.setPixelRatio(dpr);
@@ -614,16 +618,17 @@ export class GameRenderer {
       const step = this.slowTimeAcc >= 1.0 ? -0.05 : this.fastTimeAcc >= 5.0 ? 0.05 : 0;
       if (!step) return;
       this.slowTimeAcc = this.fastTimeAcc = 0;
-      const next = Math.max(0.65, Math.min(1.0, Math.round((this.autoScale + step) * 100) / 100));
+      const next = Math.max(0.8, Math.min(1.0, Math.round((this.autoScale + step) * 100) / 100));
       if (next !== this.autoScale) { this.autoScale = next; this.resize(); }
       return;
     }
     if (this.frameTimeMs > 19.0) {
       this.slowTimeAcc += dtMs / 1000;
       this.fastTimeAcc = 0;
-      if (this.slowTimeAcc >= 0.6) {
+      // Each step reallocates buffers (a visible hitch), so phones wait longer before stepping.
+      if (this.slowTimeAcc >= (IS_PHONE ? 1.5 : 0.6)) {
         this.slowTimeAcc = 0;
-        const nextScale = Math.max(0.70, Math.round((this.autoScale - 0.05) * 100) / 100);
+        const nextScale = Math.max(IS_PHONE ? 0.8 : 0.70, Math.round((this.autoScale - 0.05) * 100) / 100);
         if (this.allowPresetDrop && nextScale < 0.85) {
           // Drop High -> Medium rather than running High blurry below 0.85
           this.setQuality('med');
@@ -643,7 +648,7 @@ export class GameRenderer {
     } else if (this.frameTimeMs < 17.3) {
       this.fastTimeAcc += dtMs / 1000;
       this.slowTimeAcc = Math.max(0, this.slowTimeAcc - dtMs / 2000);
-      const maxScale = this.quality === 'med' ? 0.95 : 1.0;
+      const maxScale = this.quality === 'med' && !IS_PHONE ? 0.95 : 1.0;
       if (this.fastTimeAcc >= 4.0 && this.autoScale < maxScale) {
         this.fastTimeAcc = 0;
         this.autoScale = Math.min(maxScale, Math.round((this.autoScale + 0.05) * 100) / 100);

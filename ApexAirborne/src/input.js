@@ -23,6 +23,8 @@ export class InputController {
     this.tiltValue = 0;
     this.tiltRawGamma = 0;
     this.tiltZero = 0;
+    this.tiltSens = 1;
+    this.tiltLive = false;
     this.isTouchDevice = IS_TOUCH;
     this.autoAccel = this.isTouchDevice;
     this.steerAssist = this.isTouchDevice;
@@ -83,13 +85,35 @@ export class InputController {
 
     window.addEventListener('deviceorientation', (e) => {
       if (e.gamma == null || e.beta == null) return;
-      // The "steering wheel" axis depends on how the screen is rotated (gamma is wrong in landscape).
+      // Work from the gravity direction: raw beta/gamma flip when a landscape phone is held upright.
+      const rad = Math.PI / 180;
+      const upX = -Math.cos(e.beta * rad) * Math.sin(e.gamma * rad);
+      const upY = Math.sin(e.beta * rad);
       const angle = ((window.screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
-      const roll = angle === 90 ? e.beta : angle === 270 ? -e.beta : angle === 180 ? -e.gamma : e.gamma;
+      // How far the screen's right-hand edge has dipped below level (positive = steering right).
+      const dip = angle === 90 ? upY : angle === 270 ? -upY : angle === 180 ? upX : -upX;
+      const roll = Math.asin(Math.max(-1, Math.min(1, dip))) / rad;
       this.tiltRawGamma = roll;
+      if (!this.tiltLive) { this.tiltLive = true; this._syncTiltClass(); }
       if (!this.tiltEnabled) return;
-      this.tiltValue = Math.max(-1, Math.min(1, (roll - this.tiltZero) / 26));
+      const off = roll - this.tiltZero;
+      const dead = 1.5;
+      const full = 26 / this.tiltSens; // degrees of roll for full lock
+      const target = Math.sign(off) * Math.min(1, Math.max(0, Math.abs(off) - dead) / Math.max(1, full - dead));
+      this.tiltValue += (target - this.tiltValue) * 0.6; // light smoothing against sensor noise
     });
+  }
+
+  setTiltEnabled(on) {
+    this.tiltEnabled = !!on;
+    if (!on) this.tiltValue = 0;
+    else this.requestTiltPermission();
+    this._syncTiltClass();
+  }
+
+  // Arrow buttons are hidden only once the sensor is really delivering data.
+  _syncTiltClass() {
+    document.body.classList.toggle('tilt-active', !!this.tiltEnabled && this.tiltLive);
   }
 
   requestTiltPermission() {
@@ -255,7 +279,7 @@ export class InputController {
     if (this.touch.drift) drift = true;
     if (this.touch.gas) throttle = 1;
     if (this.touch.brake) brake = 1;
-    if (this.tiltEnabled && Math.abs(this.tiltValue) > 0.06) {
+    if (this.tiltEnabled && Math.abs(this.tiltValue) > 0.01) {
       steer = this.tiltValue;
     }
 

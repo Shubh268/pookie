@@ -53,7 +53,7 @@
       </div>
     </div>
     <footer class="menu-footer">
-      <span id="build-stamp" class="build-stamp">v1.9.0 • 2026-12-23</span>
+      <span id="build-stamp" class="build-stamp">v1.10.0 • 2026-12-24</span>
       <span class="footer-sep keyboard-only">•</span>
       <span class="keyboard-only">WASD/Arrows Steer • Shift Drift • Space Nitro • Esc Pause</span>
       <span class="footer-sep">•</span>
@@ -467,6 +467,8 @@
             <label><input id="opt-tilt" type="checkbox" /> Tilt Steering (Mobile)</label>
             <button id="btn-calibrate-tilt" class="btn btn-sm" type="button">CALIBRATE TILT</button>
           </div>
+          <label class="tilt-sens" for="opt-tiltsens">Tilt Sensitivity: <b id="opt-tiltsens-val">100%</b></label>
+          <input id="opt-tiltsens" type="range" min="50" max="250" step="10" value="100" />
         </div>
         <div class="remap-head">
           <span>KEY BINDINGS (CLICK TO REMAP)</span>

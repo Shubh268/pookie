@@ -82,11 +82,17 @@ function drawSuitShape(ctx, suit, cx, cy, size, color) {
     ctx.fill();
   } else if (suit === 'clubs') {
     const r = s * 0.39;
-    ctx.beginPath();
-    ctx.arc(0, -s * 0.44, r, 0, Math.PI * 2);
-    ctx.arc(-s * 0.47, s * 0.16, r, 0, Math.PI * 2);
-    ctx.arc(s * 0.47, s * 0.16, r, 0, Math.PI * 2);
-    ctx.fill();
+    // Draw each clover lobe as its own path so Canvas does not connect arcs with a cutout chord.
+    const lobes = [
+      [0, -s * 0.44],
+      [-s * 0.47, s * 0.16],
+      [s * 0.47, s * 0.16],
+    ];
+    for (const [lx, ly] of lobes) {
+      ctx.beginPath();
+      ctx.arc(lx, ly, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Center bridge + flared stem
     ctx.beginPath();

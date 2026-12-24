@@ -197,11 +197,17 @@
       ctx.fill();
     } else if (suit === 'clubs') {
       const r = s * 0.38;
-      ctx.beginPath();
-      ctx.arc(0, -s * 0.46, r, 0, Math.PI * 2);
-      ctx.arc(-s * 0.48, s * 0.15, r, 0, Math.PI * 2);
-      ctx.arc(s * 0.48, s * 0.15, r, 0, Math.PI * 2);
-      ctx.fill();
+      // Draw each clover lobe as its own path so Canvas does not connect arcs with a cutout chord.
+      const lobes = [
+        [0, -s * 0.46],
+        [-s * 0.48, s * 0.15],
+        [s * 0.48, s * 0.15],
+      ];
+      for (let i = 0; i < lobes.length; i++) {
+        ctx.beginPath();
+        ctx.arc(lobes[i][0], lobes[i][1], r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.beginPath();
       ctx.arc(0, s * 0.04, s * 0.21, 0, Math.PI * 2);
@@ -1193,11 +1199,288 @@
     return canvas;
   }
 
+  // --- Rage front-side card design (shared across Rage, Bluff, and TieBreak) ---
+  function drawRageCrown(ctx, cx, cy, scale, fillColor, accentColor, rank) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    if (rank === 13) {
+      ctx.beginPath();
+      ctx.moveTo(-36, 16);
+      ctx.lineTo(-42, -16);
+      ctx.lineTo(-18, 0);
+      ctx.lineTo(0, -26);
+      ctx.lineTo(18, 0);
+      ctx.lineTo(42, -16);
+      ctx.lineTo(36, 16);
+      ctx.closePath();
+      ctx.fillStyle = accentColor;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = fillColor;
+      ctx.stroke();
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(-36, 14, 72, 10);
+      ctx.fillStyle = '#fffdf8';
+      [-20, 0, 20].forEach((x) => {
+        ctx.beginPath();
+        ctx.arc(x, 19, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.strokeStyle = fillColor;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -26);
+      ctx.lineTo(0, -40);
+      ctx.moveTo(-7, -34);
+      ctx.lineTo(7, -34);
+      ctx.stroke();
+    } else if (rank === 12) {
+      ctx.beginPath();
+      ctx.moveTo(-34, 16);
+      ctx.quadraticCurveTo(-38, -4, -30, -14);
+      ctx.quadraticCurveTo(-18, 2, -14, -20);
+      ctx.quadraticCurveTo(-5, 0, 0, -26);
+      ctx.quadraticCurveTo(5, 0, 14, -20);
+      ctx.quadraticCurveTo(18, 2, 30, -14);
+      ctx.quadraticCurveTo(38, -4, 34, 16);
+      ctx.closePath();
+      ctx.fillStyle = accentColor;
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = fillColor;
+      ctx.stroke();
+      ctx.fillStyle = fillColor;
+      [[-30, -16], [-14, -22], [0, -29], [14, -22], [30, -16]].forEach(([x, y]) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillRect(-34, 14, 68, 8);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-28, 16);
+      ctx.quadraticCurveTo(-32, -14, 0, -24);
+      ctx.quadraticCurveTo(32, -14, 28, 16);
+      ctx.closePath();
+      ctx.fillStyle = accentColor;
+      ctx.fill();
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = fillColor;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.quadraticCurveTo(18, -38, 28, -22);
+      ctx.quadraticCurveTo(12, -22, 0, -16);
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+      ctx.fillRect(-30, 14, 60, 8);
+    }
+    ctx.restore();
+  }
+
+  function drawRageCourtArt(ctx, w, h, rank, suit, color, isTrump) {
+    const x = 78;
+    const y = 84;
+    const bw = w - 156;
+    const bh = h - 168;
+    const cx = w / 2;
+    const cy = h / 2;
+    const gold = isTrump ? '#d4a63e' : '#c79c3f';
+    const softTint = color === '#c61f33' ? 'rgba(196, 32, 52, 0.08)' : 'rgba(22, 26, 36, 0.07)';
+
+    drawRoundedRect(ctx, x, y, bw, bh, 14);
+    const panelGrad = ctx.createLinearGradient(x, y, x + bw, y + bh);
+    panelGrad.addColorStop(0, isTrump ? '#fff8e2' : '#fbf6eb');
+    panelGrad.addColorStop(0.5, softTint);
+    panelGrad.addColorStop(1, isTrump ? '#f7e9c0' : '#f2eadb');
+    ctx.fillStyle = panelGrad;
+    ctx.fill();
+
+    ctx.save();
+    drawRoundedRect(ctx, x, y, bw, bh, 14);
+    ctx.clip();
+    ctx.strokeStyle = isTrump ? 'rgba(212, 166, 62, 0.22)' : 'rgba(30, 23, 18, 0.07)';
+    ctx.lineWidth = 1.4;
+    for (let d = -bh; d < bw + bh; d += 24) {
+      ctx.beginPath();
+      ctx.moveTo(x + d, y);
+      ctx.lineTo(x + d + bh, y + bh);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + d + bh, y);
+      ctx.lineTo(x + d, y + bh);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawRoundedRect(ctx, x, y, bw, bh, 14);
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    drawRoundedRect(ctx, x + 7, y + 7, bw - 14, bh - 14, 9);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    drawSuitShape(ctx, suit, x + 24, y + 26, 26, color);
+    drawSuitShape(ctx, suit, x + bw - 24, y + bh - 26, 26, color);
+
+    ctx.save();
+    drawRoundedRect(ctx, x + 8, y + 8, bw - 16, bh - 16, 8);
+    ctx.clip();
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.1;
+    ctx.beginPath();
+    ctx.moveTo(x, y + bh * 0.72);
+    ctx.lineTo(x + bw, y + bh * 0.2);
+    ctx.lineTo(x + bw, y + bh * 0.36);
+    ctx.lineTo(x, y + bh * 0.88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy + 16, 56, 0, Math.PI * 2);
+    ctx.fillStyle = '#fffdf8';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = gold;
+    ctx.stroke();
+
+    drawRageCrown(ctx, cx, cy - 66, 0.92, color, gold, rank);
+
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 58px Georgia, "Times New Roman", serif';
+    ctx.fillText(RANK_LABELS[rank], cx, cy + 4);
+    drawSuitShape(ctx, suit, cx, cy + 48, 42, color);
+
+    const title = rank === 13 ? 'KING' : rank === 12 ? 'QUEEN' : 'JACK';
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.78;
+    ctx.font = '800 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(title, cx, y + bh - 22);
+    ctx.globalAlpha = 1;
+  }
+
+  function createRageCardFaceCanvas(card, options) {
+    const opts = options || {};
+    const fourColor = Boolean(opts.fourColor);
+    const isTrump = Boolean(opts.isTrump);
+    const opaqueCorners = Boolean(opts.opaqueCorners);
+    const outW = opts.width || 360;
+    const outH = opts.height || 512;
+
+    const w = 360;
+    const h = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+
+    ctx.save();
+    if (outW !== w || outH !== h) {
+      ctx.scale(outW / w, outH / h);
+    }
+
+    if (opaqueCorners) {
+      // Fill full rect for 3D BoxGeometry faces so corners never render black.
+      ctx.fillStyle = '#f4ede0';
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+    }
+
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#fffefb');
+    bg.addColorStop(1, '#f4ede0');
+    drawRoundedRect(ctx, 3, 3, w - 6, h - 6, 26);
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    ctx.lineWidth = isTrump ? 9 : 4;
+    ctx.strokeStyle = isTrump ? '#e3be62' : '#cfc2aa';
+    ctx.stroke();
+
+    const rank = normalizeRank(card.rank);
+    const suit = normalizeSuit(card.suit);
+    const palette = fourColor ? FOUR_COLORS : STANDARD_COLORS;
+    const color = palette[suit];
+    const label = RANK_LABELS[rank] || String(rank);
+
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const rankFont = label === '10'
+      ? '900 50px "Segoe UI", system-ui, sans-serif'
+      : '900 56px "Segoe UI", system-ui, sans-serif';
+    ctx.font = rankFont;
+    ctx.fillText(label, 44, 52);
+    drawSuitShape(ctx, suit, 44, 104, 44, color);
+
+    ctx.save();
+    ctx.translate(w - 44, h - 52);
+    ctx.rotate(Math.PI);
+    ctx.font = rankFont;
+    ctx.fillText(label, 0, 0);
+    drawSuitShape(ctx, suit, 0, 52, 44, color);
+    ctx.restore();
+
+    if (rank >= 2 && rank <= 10) {
+      const pips = PIP_LAYOUTS[rank] || [];
+      const cx = w / 2;
+      const cy = h / 2;
+      const rx = 64;
+      const ry = 152;
+      const pipSize = rank <= 6 ? 60 : 54;
+      for (let i = 0; i < pips.length; i++) {
+        const px = pips[i][0];
+        const py = pips[i][1];
+        const flip = pips[i][2];
+        ctx.save();
+        ctx.translate(cx + px * rx, cy + py * ry);
+        if (flip) ctx.rotate(Math.PI);
+        drawSuitShape(ctx, suit, 0, 0, pipSize, color);
+        ctx.restore();
+      }
+    } else if (rank === 14) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 82, 0, Math.PI * 2);
+      ctx.fillStyle = isTrump ? 'rgba(227, 190, 98, 0.14)' : 'rgba(30, 23, 18, 0.04)';
+      ctx.fill();
+      ctx.strokeStyle = isTrump ? '#d4a63e' : 'rgba(30, 23, 18, 0.16)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 70, 0, Math.PI * 2);
+      ctx.strokeStyle = isTrump ? 'rgba(212, 166, 62, 0.45)' : 'rgba(30, 23, 18, 0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      drawSuitShape(ctx, suit, w / 2, h / 2 + 2, 122, color);
+      ctx.restore();
+    } else {
+      drawRageCourtArt(ctx, w, h, rank, suit, color, isTrump);
+    }
+
+    ctx.restore();
+    return canvas;
+  }
+
   global.PookieCards = {
     CARD_WIDTH,
     CARD_HEIGHT,
     CARD_ASPECT: CARD_WIDTH / CARD_HEIGHT,
     SUITS,
+    createRageCardFaceCanvas,
     RANKS,
     RANK_LABELS,
     SUIT_SYMBOLS,

@@ -57,7 +57,7 @@ const LOADING_TIPS = [
 
 // Keyboard hints make no sense on a touch screen.
 const TOUCH_HOWTO_KEYS = [
-  '◀ ▶ to Steer • Throttle is automatic • BRAKE to slow down',
+  'Tilt like a wheel to Steer (◀ ▶ if tilt is off) • Throttle is automatic • BRAKE to slow',
   'Hold DRIFT while steering • Release to boost out',
   'Tap NITRO • Tap again in the Gold Zone for Perfect Nitro',
   'Curved Ramp = Barrel Roll • DRIFT + Flat Ramp = Flat Spin',
@@ -92,12 +92,12 @@ export class UIManager {
     this._shownHints = new Set();
     this._hintTimer = null;
     this._lastEndRun = null;
-    this.buildStamp = 'v1.9.0 • 2026-12-23';
+    this.buildStamp = 'v1.10.0 • 2026-12-24';
     this.hasSavedQuality = false;
     this._settingsDefaults = {
-      hqDefault: true, touchDefaults: IS_TOUCH, quality: IS_PHONE ? 'low' : 'high', glow: 'low', postfx: 'clean', motionblur: 'off',
+      hqDefault: true, touchDefaults: IS_TOUCH, quality: 'high', qualityLocked: false, autoMenuDone: false, autoDone: false, glow: 'low', postfx: 'clean', motionblur: 'off',
       grain: 0, ao: true, aa: true, volume: 0.65, sfxVol: 0.80, musicVol: 0.55, engineVol: 0.70, mute: false,
-      autoaccel: IS_TOUCH, assist: IS_TOUCH, tilt: false, shake: 100, fov: true, reduceMotion: false,
+      autoaccel: IS_TOUCH, assist: IS_TOUCH, tilt: IS_TOUCH, tiltDefault: IS_TOUCH, tiltSens: 100, tiltZero: 0, shake: 100, fov: true, reduceMotion: false,
       flashIntensity: 100, colorblind: 'none', hudScale: 100, highContrast: false, autoPauseBlur: true,
     };
     this.settings = { ...this._settingsDefaults };
@@ -143,10 +143,24 @@ export class UIManager {
     text('#photo-badge', 'PHOTO MODE — Drag to orbit • Pinch to zoom');
     const list = document.querySelector('#modal-controls .controls-list');
     if (list) {
-      list.innerHTML = [['Steer', '◀ ▶ buttons or tilt'], ['Accelerate', 'Automatic'], ['Brake', 'BRAKE'],
+      list.innerHTML = [['Steer', 'Tilt the phone (or ◀ ▶)'], ['Accelerate', 'Automatic'], ['Brake', 'BRAKE'],
         ['Drift (charge Nitro)', 'DRIFT + steer'], ['Nitro / Perfect Nitro', 'NITRO'], ['Switch Camera', 'CAM'], ['Pause', 'PAUSE']]
         .map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
     }
+  }
+
+  systemToast(text) {
+    let el = document.getElementById('sys-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sys-toast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(this._sysToastTimer);
+    this._sysToastTimer = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
   // Drop toasts and popups left over from the previous race.
@@ -167,11 +181,18 @@ export class UIManager {
         if (parsed && typeof parsed === 'object') {
           if (parsed.quality) this.hasSavedQuality = true;
           this.settings = { ...this._settingsDefaults, ...parsed };
-          if (!parsed.hqDefault) { this.settings.quality = IS_PHONE ? 'low' : 'high'; this.settings.hqDefault = true; }
+          if (!parsed.hqDefault) { this.settings.quality = 'high'; this.settings.hqDefault = true; }
+          // Older saves did not record whether quality was chosen by hand. A value that differs from
+          // the old default was a choice: keep it. Otherwise let auto-detection decide.
+          if (parsed.qualityLocked === undefined) {
+            const oldDefault = parsed.touchDefaults && IS_PHONE ? 'low' : 'high';
+            this.settings.qualityLocked = !!parsed.quality && parsed.quality !== oldDefault;
+            if (!this.settings.qualityLocked) this.settings.quality = 'high';
+          }
+          if (IS_TOUCH && !parsed.tiltDefault) Object.assign(this.settings, { tilt: true, tiltDefault: true });
           // One-time fix-up for phones that saved the old desktop defaults (no throttle, High quality).
           if (IS_TOUCH && !parsed.touchDefaults) {
             Object.assign(this.settings, { touchDefaults: true, autoaccel: true, assist: true });
-            if (IS_PHONE) this.settings.quality = 'low';
             this._saveSettings();
           }
         }
@@ -236,7 +257,13 @@ export class UIManager {
     this.cb.onMuteChange?.(s.mute);
     this.cb.onAutoAccelChange?.(s.autoaccel);
     this.cb.onAssistChange?.(s.assist);
+    this.cb.onTiltSensitivity?.(s.tiltSens ?? 100);
+    this.cb.onTiltZero?.(s.tiltZero || 0);
     this.cb.onTiltChange?.(s.tilt);
+    const sens = document.getElementById('opt-tiltsens');
+    if (sens) sens.value = s.tiltSens ?? 100;
+    const sensOut = document.getElementById('opt-tiltsens-val');
+    if (sensOut) sensOut.textContent = `${s.tiltSens ?? 100}%`;
     this.cb.onShakeChange?.(s.reduceMotion ? 0 : s.shake / 100);
     this.cb.onFovEffectChange?.(!s.reduceMotion && s.fov);
     this.cb.onFlashIntensityChange?.(s.reduceMotion ? 0 : (s.flashIntensity ?? 100) / 100);
@@ -564,6 +591,7 @@ export class UIManager {
       this.cb.playClick();
       this.settings = { ...this._settingsDefaults };
       this._saveSettings();
+      this.cb.onQualityPicked?.(); // defaults re-run auto-detection
       this._applySettingsToUIAndEngine();
     });
     on('btn-controls-close', 'click', () => { this.cb.playClick(); this.closeControls(); });
@@ -576,7 +604,17 @@ export class UIManager {
         apply(val);
       });
     };
-    bindSetting('opt-quality', 'change', 'quality', (t) => t.value, (v) => this.cb.onQualityChange(v));
+    bindSetting('opt-quality', 'change', 'quality', (t) => t.value, (v) => {
+      this.settings.qualityLocked = true; // the player's choice: auto-detection never overrides it
+      this._saveSettings();
+      this.cb.onQualityPicked?.();
+      this.cb.onQualityChange(v);
+    });
+    bindSetting('opt-tiltsens', 'input', 'tiltSens', (t) => Number(t.value), (v) => {
+      const out = document.getElementById('opt-tiltsens-val');
+      if (out) out.textContent = `${v}%`;
+      this.cb.onTiltSensitivity?.(v);
+    });
     bindSetting('opt-glow', 'change', 'glow', (t) => t.value, (v) => this.cb.onGlowChange?.(v));
     bindSetting('opt-postfx', 'change', 'postfx', (t) => t.value, (v) => this.cb.onPostFxChange?.(v));
     bindSetting('opt-motionblur', 'change', 'motionblur', (t) => t.value, (v) => this.cb.onMotionBlurChange?.(!this.settings.reduceMotion && v === 'subtle'));

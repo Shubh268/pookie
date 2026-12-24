@@ -23,6 +23,7 @@ import {
   buyPitConsumable, resolvePitEvent,
 } from './run.js';
 import { UIManager } from './ui.js';
+import { AutoQuality } from './autoquality.js';
 import { IS_PHONE, IS_TOUCH, QA_MODE, enterFullscreen, fullscreenEl, initDevice } from './device.js';
 
 const FIXED_DT = 1 / 60;
@@ -139,10 +140,18 @@ class ApexAirborneGame {
       onMuteChange: (m) => this.sound.setMuted(m),
       onAutoAccelChange: (v) => { this.input.autoAccel = v; document.body.classList.toggle('no-autoaccel', !v); },
       onAssistChange: (v) => { this.input.steerAssist = v; },
-      onTiltChange: (v) => { this.input.tiltEnabled = v; if (!v) this.input.tiltValue = 0; },
+      onTiltChange: (v) => { this.input.setTiltEnabled(v); },
+      onTiltSensitivity: (v) => { this.input.tiltSens = v / 100; },
+      onTiltZero: (v) => { this.input.tiltZero = v; },
+      onQualityPicked: () => { this.autoq?.reset(); },
       onTiltRequest: () => this.input.requestTiltPermission(),
       onScreenChange: (name) => { if (name !== 'hud') this.input.clearTouch(); },
-      onCalibrateTilt: () => this.input.calibrateTilt(),
+      onCalibrateTilt: () => {
+        const zero = this.input.calibrateTilt();
+        this.ui.settings.tiltZero = zero;
+        this.ui._saveSettings();
+        return zero;
+      },
       getKeyBindings: () => this.input.keyBindings,
       onSetKeyBinding: (a, c) => this.input.setKeyBinding(a, c),
       onResetKeyBindings: () => this.input.resetKeyBindings(),
@@ -179,6 +188,19 @@ class ApexAirborneGame {
     this._initShowroom();
     this.ui.showScreen('main');
     this.renderer.onQualityAutoDrop = (q) => this.ui.syncQualityUI(q);
+    this.autoq = QA_MODE ? null : new AutoQuality({
+      settings: () => this.ui.settings,
+      save: (patch) => { Object.assign(this.ui.settings, patch); this.ui._saveSettings(); },
+      quality: () => this.renderer.quality,
+      apply: (q, stage) => {
+        this._applyQuality(q);
+        this.ui.syncQualityUI(q);
+        if (stage === 'menu') this._initAttractMode(); // scenery density is fixed when a world is built
+      },
+      toast: (text) => this.ui.systemToast(text),
+    });
+    // iOS only grants motion access from a tap.
+    document.addEventListener('click', () => { if (this.ui.settings.tilt) this.input.requestTiltPermission(); }, true);
     this._prevShowroomLeft = false;
     this._prevShowroomRight = false;
     this._youProj = new THREE.Vector3();
@@ -562,7 +584,8 @@ class ApexAirborneGame {
   _initAttractMode() {
     this._disposeAttractMode();
     const attractPool = [MAPS[0], MAPS[2], MAPS[3], MAPS[4]];
-    const map = attractPool[Math.floor(Math.random() * attractPool.length)] || MAPS[0];
+    const benchmarking = this.autoq?.active('menu');
+    const map = benchmarking ? MAPS[3] : (attractPool[Math.floor(Math.random() * attractPool.length)] || MAPS[0]);
     const rng = createRng('ATTRACT' + Math.floor(Math.random() * 999));
     this.attractScene = new THREE.Scene();
     this.attractScene.background = new THREE.Color(map.palette.fog);
@@ -1074,6 +1097,7 @@ class ApexAirborneGame {
     if (!stage) return;
     this._disposeAttractMode();
     this.input.clearTouch();
+    if (this.input.tiltEnabled && !this.input.tiltLive && IS_TOUCH) this.ui.systemToast('No tilt sensor detected (needs https). Using arrow buttons.');
     this.input._nitroPending = false;
     this.input._pausePending = false;
     this._skipFlyover = false;
@@ -1139,7 +1163,7 @@ class ApexAirborneGame {
     this.sunLight.shadow.normalBias = 0.035;
     this.scene.add(hemi, this.sunLight, this.sunLight.target);
 
-    const rimLight = new THREE.DirectionalLight(map.palette.accent, 0.72);
+    const rimLight = new THREE.DirectionalLight(map.rimColor || map.palette.accent, 0.72);
     rimLight.position.set(-80, 60, -100);
     this.playerRimLight = new THREE.PointLight('#f1f5f9', 2.4, 15, 1.4);
     this.scene.add(rimLight, this.playerRimLight);
@@ -1995,16 +2019,35 @@ class ApexAirborneGame {
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
     if (this._contextLost) return;
-    // Phones render menus at 30 fps to save battery and heat.
+    // Pace to whole multiples of the display refresh: timestamp-only caps judder on 90/120 Hz screens.
+    const gap = now - (this._rafLast || now);
+    this._rafLast = now;
+    if (gap > 4 && gap < 60) {
+      const hist = this._rafHist || (this._rafHist = []);
+      hist.push(gap);
+      if (hist.length > 40) hist.shift();
+      // A low percentile ignores slow frames and finds the true vsync interval.
+      if (hist.length >= 10) this._refreshMs = [...hist].sort((x, y) => x - y)[Math.floor(hist.length * 0.2)];
+    }
+    const refresh = this._refreshMs || 1000 / 60;
     const inRace = this.state === 'racing' || this.state === 'countdown' || this.state === 'flyover';
-    const step = 1000 / (IS_PHONE && !inRace && this.state !== 'replay' && this.state !== 'photo' ? 30 : 60);
-    if (now < (this._nextFrame || 0) - 2) return;
-    this._nextFrame = Math.max((this._nextFrame || 0) + step, now + step * 0.5);
+    const stage = !this.autoq ? null
+      : this.state === 'menu' && this.attractScene ? 'menu'
+        : this.state === 'racing' && this.raceElapsed > 1 && !(this.slowMoTimer > 0) ? 'race' : null;
+    const calibrating = !!this.autoq?.active(stage);
+    // Phones render menus at 30 fps to save battery and heat (not while measuring).
+    const idle = IS_PHONE && !calibrating && !inRace && this.state !== 'replay' && this.state !== 'photo';
+    const divisor = idle ? Math.max(1, Math.round((1000 / refresh) / 30)) : Math.max(1, Math.floor((1000 / refresh) / 55));
+    if (now - (this._lastRender || 0) < refresh * (divisor - 0.5)) return;
+    const frameMs = now - (this._lastRender || now);
+    this._lastRender = now;
     const rawDt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
     if (rawDt > 0) {
       this.fps += ((1 / rawDt) - this.fps) * 0.08;
-      if (!this.benchState?.active && inRace) {
+      const measuring = this.autoq?.frame(frameMs, stage);
+      // Dynamic resolution stays out of the way while a preset is being measured.
+      if (!measuring && !this.benchState?.active && inRace) {
         this.renderer.trackFrameTime(rawDt * 1000, this.sunLight);
       }
     }
@@ -2286,6 +2329,16 @@ class ApexAirborneGame {
         meshList.push(mesh);
         if (mesh) updateCarMeshVisuals(mesh, r, r.isPlayer ? this._playerBraking : false, this.camera.position, r.isPlayer ? integrityPct : 100, interpAlpha);
       }
+      // The camera must follow the smoothed position too, or the whole view steps against the car.
+      // Swapped back after rendering so the simulation never sees it.
+      const swapped = [];
+      for (const r of this.racers) {
+        if (!r._prevPos || r._prevPos.distanceToSquared(r.position) >= 25) continue;
+        const sim = r._simPos || (r._simPos = r.position.clone());
+        sim.copy(r.position);
+        r.position.lerpVectors(r._prevPos, sim, interpAlpha);
+        swapped.push(r);
+      }
 
       if (this.track?.debugGroup?.visible && this.debugDynGroup) {
         while (this.debugDynGroup.children.length) this.debugDynGroup.remove(this.debugDynGroup.children[0]);
@@ -2360,6 +2413,7 @@ class ApexAirborneGame {
       const speedNorm = Math.max(0, (this.player.speed - 55) / 65);
       const nitroInt = this.player.nitroActive ? (0.35 + this.player.nitroLevel * 0.22) : 0;
       this.renderer.render(speedNorm, nitroInt);
+      for (const r of swapped) r.position.copy(r._simPos);
 
       if (this.benchState?.active && rawDt > 0) {
         this._recordBenchFrame(rawDt * 1000);
