@@ -74,7 +74,7 @@ h2{margin:28px 0 12px}
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-const W={racing:['Racing','#35d6f0','🏎️',/rac|airborne|driv/],cards:['Cards','#ff6b8b','🃏',/card|trick|bluff/],dice:['Dice','#ffbc42','🎲',/dice/],board:['Board','#72e08a','♟️',/board|tile|chess|ludo/],arcade:['Arcade','#b28dff','🕹️',/./]};
+const W={racing:['Racing','#35d6f0','🏎️',/rac|airborne|driv/],cards:['Cards','#ff6b8b','🃏',/card|trick|bluff/],dice:['Dice','#ffbc42','🎲',/dice/],board:['Board','#72e08a','♟️',/board|tile|chess|ludo/],action:['Action','#e3b354','⚔️',/action|boss|souls/],arcade:['Arcade','#b28dff','🕹️',/./]};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 
@@ -125,7 +125,20 @@ function model(g){
   const cyl=(a,b,h,col,x,y,z,to)=>add(new T.CylinderGeometry(a,b,h,80),col,x,y,z,to);
   const card=(map,i)=>{const m=slab(.78,1.16,.04,.09,'#e3be62',i*.42,-Math.abs(i)*.09,i*.06),f=new T.Mesh(new T.PlaneGeometry(.78,1.16),new T.MeshBasicMaterial({map,transparent:true}));f.position.z=.024;m.add(f);m.rotation.z=-i*.26};
   let base=0;
-  if(cards){
+  if(/(longest|last) night/.test(n)){
+    cyl(.72,.82,.14,'#d5e2f2',0,-.52,0);
+    const sw=new T.Group();sw.rotation.z=-.18;sw.position.set(-.05,-.02,0);toy.add(sw);
+    add(new T.BoxGeometry(.12,.96,.04),'#cfd9e6',0,.06,0,sw);
+    const tip=add(new T.ConeGeometry(.085,.22,4),'#cfd9e6',0,-.53,0,sw);tip.rotation.z=Math.PI;tip.rotation.y=Math.PI/4;
+    add(new T.BoxGeometry(.48,.08,.1),'#e3be62',0,.52,0,sw);
+    cyl(.045,.045,.26,'#8f1d24',0,.68,0,sw);
+    add(new T.SphereGeometry(.075,24,16),'#e3be62',0,.84,0,sw);
+    const lantern=add(new T.CylinderGeometry(.11,.13,.24,16),'#ffd98a',.46,-.32,.22);lantern.material.emissive.set('#b86418');
+    cyl(.15,.15,.04,'#222733',.46,-.19,.22);cyl(.15,.15,.04,'#222733',.46,-.44,.22);
+    const crook=add(new T.TorusGeometry(.18,.045,16,32,Math.PI*1.15),'#b3202a',-.45,.18,-.18);crook.rotation.z=-.2;
+    cyl(.045,.045,.72,'#e8e2d2',-.63,-.18,-.18);
+    base=-.35;
+  }else if(cards){
     const bluff=/bluff/.test(n),rage=/rage/.test(n),back=bluff?'#5a1624':rage?'#9c2b23':'#182b5c';
     const hand=bluff?[[back,'?'],[back,'?'],['K','♥']]:rage?[[back,'R'],['7','♥'],['7','♠']]:[[back,g.title[0]],['A','♠'],['2','♥']];
     hand.forEach(([a,b],k)=>card(a[0]==='#'?face('','',a,b):face(a,b),k-1));
@@ -220,6 +233,7 @@ function thumbs(){
 }
 function backdrop(g){
   const n=g.title.toLowerCase(),c=W[g.world][1];
+  if(/(longest|last) night/.test(n))return 'radial-gradient(circle at 50% 24%,#ffd98a33,transparent 42%),radial-gradient(circle at 50% 72%,#b3202a44,transparent 55%),linear-gradient(#101a2c,#05070c 72%)';
   if(g.world==='cards')return /bluff/.test(n)?'radial-gradient(circle at 50% 35%,#9a2942,#26070f)':/rage/.test(n)?'radial-gradient(circle at 50% 100%,#f0621f,#3a0a10 68%)':'radial-gradient(circle at 50% 35%,#238a60,#072418)';
   if(g.world==='racing')return 'repeating-linear-gradient(90deg,transparent 0 34px,#00f5ff66 34px 36px) bottom/100% 30% no-repeat,linear-gradient(transparent 70%,#0a0d1f 70%),radial-gradient(circle at 50% 70%,#f43f5e 0 28%,transparent 29%),linear-gradient(#070a24,#4b2383)';
   return `radial-gradient(circle,${c},#1e1745 75%)`;

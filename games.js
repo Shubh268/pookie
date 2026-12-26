@@ -237,6 +237,55 @@ window.POOKIE_GAMES = [
       },
     ],
   },
+  {
+    id: 'the-longest-night',
+    title: 'The Longest Night',
+    tagline: 'One boss, one winter arena—he learns every habit you repeat.',
+    description:
+      'Forty days of night and one name left on the list. Face Saint Nicholas in a 3D WebGL 2 boss duel where every habit you repeat goes on his list—adapt, parry, and break his pattern to survive.',
+    href: './TheLongestNight/index.html',
+    status: 'playable',
+    isNew: true,
+    added: '2026-12-26',
+    tags: ['action', 'boss-fight', '3d', 'souls-like'],
+    players: { min: 1, max: 1, label: '1 player' },
+    humanVsAI: '1 Human vs Boss AI',
+    minutes: { min: 10, max: 25 },
+    difficulty: 3,
+    accent: '#b3202a',
+    prop: 'game-box',
+    art: `<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The Longest Night winter arena and sword">
+      <defs>
+        <radialGradient id="tln-sky" cx="50%" cy="22%" r="75%">
+          <stop offset="0%" stop-color="#1b2c4a"/>
+          <stop offset="58%" stop-color="#080c16"/>
+          <stop offset="100%" stop-color="#04060a"/>
+        </radialGradient>
+      </defs>
+      <rect width="240" height="150" rx="12" fill="url(#tln-sky)"/>
+      <circle cx="120" cy="48" r="24" fill="#ffd98a" opacity="0.18"/>
+      <circle cx="120" cy="48" r="15" fill="#e8e2d2" opacity="0.88"/>
+      <rect x="116" y="34" width="8" height="72" rx="2" fill="#d5dfec"/>
+      <rect x="98" y="88" width="44" height="7" rx="3" fill="#e3be62"/>
+      <rect x="117" y="95" width="6" height="18" rx="2" fill="#b3202a"/>
+      <circle cx="120" cy="116" r="5" fill="#e3be62"/>
+      <ellipse cx="120" cy="126" rx="58" ry="10" fill="#d8e4f2" opacity="0.22"/>
+    </svg>`,
+    howToPlay: [
+      {
+        title: 'Read the Saint, break your habits',
+        text: 'Every pattern you repeat gets written on his list and punished. Mix up light swings, charged heavies, rolls, and timed guards to cross habits off.',
+      },
+      {
+        title: 'Controls (Keyboard & Controller)',
+        text: 'WASD + Mouse to move and look, Left Click to swing, F for heavy, Right Click to guard/parry, Space to roll, Q to lock on, R to drink. Full controller support included.',
+      },
+      {
+        title: 'Practice mode built in',
+        text: 'Select Practice from the menu to learn every boss move name, counter, and timing window without dying.',
+      },
+    ],
+  },
 
   /* ========================================================================
      SAMPLE COMING-SOON ENTRIES (Safe to delete anytime to test 1-game mode!)
